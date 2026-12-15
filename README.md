@@ -1,10 +1,23 @@
 # Switchboard
 
-Let an AI assistant make a phone call while you supervise from your desktop. Describe the goal, review the greeting and limits, then follow both sides of the conversation in a live transcript. You can send instructions, use the keypad, request a handoff or end the call.
+Supervise AI phone calls from your desktop. Describe the goal, approve the call, then follow both speakers in a live transcript. Send new instructions, use the keypad, request a handoff or end the call.
 
-**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/Switchboard-Desktop_0.4.0_x64-setup.exe)** · [Verify the download](docs/development.md#verify-a-download) · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
+**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/Switchboard-Desktop_0.4.0_x64-setup.exe)** · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
 
-The Windows installer is unsigned. Compare its SHA-256 hash with [the checksum for v0.4.0](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/SHA256SUMS.txt) before running it.
+The Windows installer is unsigned. [Verify the download](docs/development.md#verify-a-download) against the [v0.4.0 checksum](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/SHA256SUMS.txt) before running it.
+
+https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
+
+*Friday?* · 30-second simulated call · Unmute for dialogue · [Video and transcript](docs/friday.md)
+
+## Try it without an account
+
+Open Switchboard and choose **Try a free simulation**. Watch the orange assistant track and the green remote track as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
+
+To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
+
+<details>
+<summary>Watch the free simulator in action</summary>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/console.png">
@@ -13,11 +26,7 @@ The Windows installer is unsigned. Compare its SHA-256 hash with [the checksum f
 
 *An accelerated, scripted rehearsal with fictional details. [View the console as a still image](docs/images/console.png).*
 
-## Try it without an account
-
-Open Switchboard and choose **Try a free simulation**. Watch the orange assistant track and the green remote track as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
-
-To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
+</details>
 
 ## Call your own phone
 

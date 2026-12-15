@@ -49,6 +49,26 @@ for (const [name, md] of pages) {
     count++;
   }
 }
+// GitHub renders a standalone attachment URL as a player. A normal link to
+// that same raw URL can return 404 to visitors who aren't signed in.
+const film = pages.get("docs/friday.md");
+const preview = pages
+  .get("README.md")
+  .match(
+    /\n\n(https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]{36})\n\n/,
+  )?.[1];
+assert.ok(preview, "Place the film on its own line in the README");
+assert.ok(
+  film?.includes("\n\n" + preview + "\n\n"),
+  "Use the same player on the transcript page",
+);
+for (const page of [pages.get("README.md"), film]) {
+  assert.equal(
+    page.split(preview).length,
+    2,
+    "Link to the film page for sharing",
+  );
+}
 const { version } = JSON.parse(read("package.json"));
 const base =
   "https://github.com/DylanOpet/Switchboard/releases/download/v" +
