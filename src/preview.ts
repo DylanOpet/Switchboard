@@ -16,6 +16,7 @@ import {
   type Rehearsal,
   type Row,
 } from "./model";
+import { example, scenarios } from "./recap";
 import { firstRun, type Prefs } from "./setup";
 let prefs = firstRun;
 let config = defaults,
@@ -64,7 +65,14 @@ function update() {
   const who =
     profile.identity.owner.trim().split(/\s+/)[0] ||
     "the person I’m calling for";
-  if (scenario === "requiresCallerId") {
+  const sample = example(scenario);
+  if (sample) {
+    script = sample.lines.map((l) => [
+      l.ms,
+      l.role as "Assistant" | "Remote",
+      l.text,
+    ]);
+  } else if (scenario === "requiresCallerId") {
     script = [
       [0, "Assistant", opening],
       [
@@ -139,7 +147,7 @@ function update() {
   } else if (
     c.elapsed >= config.seconds * 1000 ||
     c.estimate >= config.budget ||
-    t > 39000
+    t >= (sample?.duration ?? 39) * 1000
   )
     end("Simulation complete");
 }
@@ -152,6 +160,46 @@ function end(reason: string) {
 }
 export function preview(name: string, a: Record<string, unknown>): unknown {
   switch (name) {
+    case "call_recap":
+      return { state: "local" };
+    case "example_summary": {
+      const sample = example(a.scenario as Rehearsal);
+      if (
+        !sample ||
+        busy(call) ||
+        call?.live ||
+        (call && !call.saved && call.lines.some((l) => l.role === "Operator"))
+      )
+        throw Error("Choose New call before switching examples.");
+      scenario = a.scenario as Rehearsal;
+      call = {
+        id: crypto.randomUUID(),
+        live: false,
+        started: Date.now(),
+        phase: "ended",
+        destination: sample.destination,
+        voice: "marin",
+        elapsed: sample.duration * 1000 + 2400,
+        connected: 2400,
+        estimate: 0,
+        usage: null,
+        finalized: false,
+        reason: "Simulation complete",
+        session: null,
+        recording: false,
+        saved: false,
+        transfer: false,
+        remoteTurns: 2,
+        assistantTurns: 2,
+        lines: structuredClone(sample.lines) as Call["lines"],
+        levels: [],
+        notice: "",
+        detailOptions: [],
+      };
+      review = undefined;
+      records = [call, ...records];
+      return structuredClone(call);
+    }
     case "setup_state":
       return structuredClone(prefs);
     case "save_setup":
@@ -222,7 +270,7 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
           live: false,
           started: Date.now(),
           phase: "dialing",
-          destination: d.destination,
+          destination: example(scenario)?.destination ?? d.destination,
           voice: d.voice,
           elapsed: 0,
           connected: null,
@@ -282,4 +330,12 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
   throw Error(
     "Live calls and credentials require the Switchboard desktop app.",
   );
+}
+
+// A link to an offline example for design reviews. Only these four bundled
+// conversations are accepted, and this module never ships in the desktop app.
+if (typeof window !== "undefined") {
+  const requested = new URLSearchParams(window.location.search).get("example");
+  const sample = scenarios.find((s) => s === requested);
+  if (sample) preview("example_summary", { scenario: sample });
 }

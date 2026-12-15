@@ -69,7 +69,16 @@ for (const page of [pages.get("README.md"), film]) {
     "Link to the film page for sharing",
   );
 }
-const { version } = JSON.parse(read("package.json"));
+// Test builds may be ahead of the last published, checksummed Windows release.
+const version = "0.4.0";
+const build = JSON.parse(read("package.json")).version;
+assert.equal(build, JSON.parse(read("src-tauri/tauri.conf.json")).version);
+if (process.env.GITHUB_REF_TYPE === "tag")
+  assert.equal(
+    version,
+    build,
+    "Update the published installer links before tagging",
+  );
 const base =
   "https://github.com/DylanOpet/Switchboard/releases/download/v" +
   version +

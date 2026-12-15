@@ -51,6 +51,7 @@ async function fixture(page) {
       finished: false,
       voice: "marin",
       recordByDefault: false,
+      autoRecap: false,
       announceByDefault: true,
     };
     let config = {
@@ -320,15 +321,25 @@ async function guide(width, height, reduce) {
   });
   await record.waitFor();
   assert.ok(!(await record.isChecked()));
+  const recap = page.getByRole("checkbox", {
+    name: /Automatically summarize live calls/,
+  });
+  assert.ok(!(await recap.isChecked()));
   await screen("privacy");
+  await recap.check();
   await record.check();
   await page.getByRole("checkbox", { name: /Announce recording/ }).uncheck();
   await page.getByText(/No spoken recording notice/).waitFor();
   await go("Save and exit");
   await go("Settings");
+  assert.equal(
+    await page.getByText(/Turn off clipboard history and sync/).count(),
+    1,
+  );
   await go("Setup guide");
   await record.waitFor();
   assert.ok(await record.isChecked());
+  assert.ok(await recap.isChecked());
   await go("Continue");
   await fill("Phone to call", "+1 415 555 0101");
   assert.ok(await btn("Prepare test call").isDisabled());
@@ -336,6 +347,7 @@ async function guide(width, height, reduce) {
   await screen("review");
   await go("Prepare test call");
   await page.getByRole("dialog", { name: "Authorize outbound call" }).waitFor();
+  await page.getByText(/AI recap is on/).waitFor();
   await screen("authorize");
   const consent = page.getByRole("checkbox", {
     name: /I have permission to call/,

@@ -155,7 +155,7 @@ fn sqlite_only_keeps_speech_on_explicit_approval() {
     ] {
         assert!(!meta.contains(hidden))
     }
-    e.db.save(&c.view).unwrap();
+    e.db.save(&c.view, &c.recap).unwrap();
     assert_eq!(
         e.db.transcript(&c.view.row.id).unwrap()[0].text,
         "private phrase"

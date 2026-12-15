@@ -185,10 +185,22 @@ const help = {
   invalid: "Replace value",
   locked: "Vault locked",
 };
+export function CredentialGuidance() {
+  return (
+    <p className="muted credential-guidance">
+      {native
+        ? "Turn off clipboard history and sync. Import one value at a time. Switchboard saves it in your system credential store and clears the clipboard if unchanged."
+        : "Use the desktop app to import and check credentials. Never paste keys into this browser preview."}
+    </p>
+  );
+}
+
 export function Credentials({
   service,
   connection: c,
+  showGuidance = true,
 }: {
+  showGuidance?: boolean;
   service: Service;
   connection: Connection;
 }) {
@@ -277,18 +289,7 @@ export function Credentials({
           );
         })}
       </div>
-      {native ? (
-        <p className="muted">
-          Disable clipboard history and sync. Import each value separately.
-          Switchboard saves it in your OS credential store, then clears the
-          clipboard if unchanged.
-        </p>
-      ) : (
-        <p className="muted">
-          Use the desktop app to import and check credentials. Never paste keys
-          into this browser preview.
-        </p>
-      )}
+      {showGuidance && <CredentialGuidance />}
       {(c.problem || fields.some((f) => c.slots?.[f] === "locked")) && (
         <p className="warning">
           {c.problem || "Unlock your operating system’s credential store."}{" "}
@@ -439,6 +440,15 @@ export function RecordDefaults({
 }) {
   return (
     <div className="form-stack">
+      <Check value={p.autoRecap} set={(autoRecap) => change({ autoRecap })}>
+        Automatically summarize live calls
+      </Check>
+      <p className="muted">
+        After a connected call ends, send the spoken transcript to OpenAI for a
+        separate paid GPT-6 Luna recap. Spoken personal details may be included.
+        Operator notes and audio are excluded. Recaps stay in memory until you
+        save the transcript. Simulations are free.
+      </p>
       <Check
         value={p.recordByDefault}
         set={(recordByDefault) =>

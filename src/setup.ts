@@ -16,6 +16,7 @@ export type Prefs = {
   step: Step;
   finished: boolean;
   voice: string;
+  autoRecap: boolean;
   recordByDefault: boolean;
   announceByDefault: boolean;
 };
@@ -24,6 +25,7 @@ export const firstRun: Prefs = {
   step: "welcome",
   finished: false,
   voice: "marin",
+  autoRecap: false,
   recordByDefault: false,
   announceByDefault: true,
 };

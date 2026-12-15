@@ -1,0 +1,198 @@
+{
+  "appointment": {
+    "label": "Appointment availability",
+    "name": "Northside Auto",
+    "destination": "+14155550142",
+    "objective": "Check Friday afternoon oil change availability without booking.",
+    "duration": 39,
+    "lines": [
+      {
+        "role": "Assistant",
+        "ms": 0,
+        "text": "Hi, I’m Avery, an AI assistant. I’m calling to check on an oil change for Friday afternoon."
+      },
+      {
+        "role": "Remote",
+        "ms": 16000,
+        "text": "We have an opening at 2:30 PM this Friday. Would you like me to book that for you?"
+      },
+      {
+        "role": "Assistant",
+        "ms": 21000,
+        "text": "Thanks. I’m only checking availability today. I’ll pass that time along."
+      },
+      {
+        "role": "Remote",
+        "ms": 28000,
+        "text": "Of course. Just give us a call when you’re ready."
+      }
+    ],
+    "highlights": [
+      {
+        "kind": "appointment",
+        "label": "Oil change",
+        "value": "2:30 PM",
+        "status": "Offered · Not booked",
+        "line": 1,
+        "quote": "2:30 PM this Friday"
+      },
+      {
+        "kind": "task",
+        "label": "Next step",
+        "value": "Call back to reserve the Friday slot.",
+        "status": "",
+        "line": 3,
+        "quote": "give us a call"
+      }
+    ]
+  },
+  "billing": {
+    "label": "Billing credit",
+    "name": "Cedar Internet",
+    "destination": "+14155550136",
+    "objective": "Check a duplicate equipment fee and get a confirmation code.",
+    "duration": 46,
+    "lines": [
+      {
+        "role": "Assistant",
+        "ms": 0,
+        "text": "Hi, I’m Avery, an AI assistant. Could you check a duplicate equipment fee?"
+      },
+      {
+        "role": "Remote",
+        "ms": 18000,
+        "text": "You were charged twice. I’ve applied a $48.20 credit to your next bill."
+      },
+      {
+        "role": "Assistant",
+        "ms": 25000,
+        "text": "Thanks. Could I get a confirmation code?"
+      },
+      {
+        "role": "Remote",
+        "ms": 31000,
+        "text": "Sure, it’s CR-8042. You’re all set."
+      }
+    ],
+    "highlights": [
+      {
+        "kind": "credit",
+        "label": "Bill credit",
+        "value": "$48.20",
+        "status": "Applied to next bill",
+        "line": 1,
+        "quote": "$48.20 credit"
+      },
+      {
+        "kind": "reference",
+        "label": "Confirmation code",
+        "value": "CR-8042",
+        "status": "",
+        "line": 3,
+        "quote": "CR-8042"
+      }
+    ]
+  },
+  "support": {
+    "label": "Technical support",
+    "name": "Atlas Audio",
+    "destination": "+14155550168",
+    "objective": "Report a damaged speaker and ask what evidence is needed.",
+    "duration": 52,
+    "lines": [
+      {
+        "role": "Assistant",
+        "ms": 0,
+        "text": "Hi, I’m Avery, an AI assistant. I’m calling about a speaker that arrived damaged."
+      },
+      {
+        "role": "Remote",
+        "ms": 16000,
+        "text": "I’ve opened case AT-5821. Please reply to our email with a photo of the damage."
+      },
+      {
+        "role": "Assistant",
+        "ms": 24000,
+        "text": "Is there anything else you need for the claim?"
+      },
+      {
+        "role": "Remote",
+        "ms": 34000,
+        "text": "Yes, include the serial number and receipt so we can review it."
+      }
+    ],
+    "highlights": [
+      {
+        "kind": "ticket",
+        "label": "Support case",
+        "value": "AT-5821",
+        "status": "Awaiting photos",
+        "line": 1,
+        "quote": "AT-5821"
+      },
+      {
+        "kind": "task",
+        "label": "Next step",
+        "value": "Reply with a photo of the damage.",
+        "status": "",
+        "line": 1,
+        "quote": "a photo of the damage"
+      },
+      {
+        "kind": "task",
+        "label": "Next step",
+        "value": "Include the serial number and receipt.",
+        "status": "",
+        "line": 3,
+        "quote": "serial number and receipt"
+      }
+    ]
+  },
+  "inquiry": {
+    "label": "General inquiry",
+    "name": "Juniper Coffee",
+    "destination": "+14155550182",
+    "objective": "Ask about bringing a dog and how to enter the patio.",
+    "duration": 25,
+    "lines": [
+      {
+        "role": "Assistant",
+        "ms": 0,
+        "text": "Hi, I’m Avery, an AI assistant. Can guests bring their dogs?"
+      },
+      {
+        "role": "Remote",
+        "ms": 9000,
+        "text": "Yes, on the patio only. Please keep them on a leash."
+      },
+      {
+        "role": "Assistant",
+        "ms": 14000,
+        "text": "Great, how do we get to the patio?"
+      },
+      {
+        "role": "Remote",
+        "ms": 19000,
+        "text": "Come through the side gate on Pine Street."
+      }
+    ],
+    "highlights": [
+      {
+        "kind": "policy",
+        "label": "Dog policy",
+        "value": "Patio only",
+        "status": "Leash required",
+        "line": 1,
+        "quote": "patio only"
+      },
+      {
+        "kind": "location",
+        "label": "Entrance",
+        "value": "Use the side gate on Pine Street.",
+        "status": "",
+        "line": 3,
+        "quote": "side gate on Pine Street"
+      }
+    ]
+  }
+}

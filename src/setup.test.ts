@@ -15,6 +15,7 @@ import {
 describe("New installation", () => {
   it("uses the AI greeting, stores no phone and leaves recording off", () => {
     expect(firstRun).toMatchObject({
+      autoRecap: false,
       recordByDefault: false,
       announceByDefault: true,
       finished: false,

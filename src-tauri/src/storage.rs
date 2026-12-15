@@ -12,6 +12,17 @@ impl Db {
  CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY, value TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY, started INTEGER NOT NULL, metadata TEXT NOT NULL, transcript TEXT);
  CREATE INDEX IF NOT EXISTS recent ON calls(started DESC);").map_err(|_|ERR)?;
+        let migrated: bool = conn
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info('calls') WHERE name='recap')",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|_| ERR)?;
+        if !migrated {
+            conn.execute("ALTER TABLE calls ADD COLUMN recap TEXT", [])
+                .map_err(|_| ERR)?;
+        }
         let db = Self(conn);
         for mut r in db.history()? {
             if r.phase.busy() {
@@ -93,16 +104,17 @@ impl Db {
             .map_err(|_| ERR)?;
         rows.map(|v| parse(&v.map_err(|_| ERR)?)).collect()
     }
-    pub fn save(&self, v: &Snapshot) -> Result<()> {
+    pub fn save(&self, v: &Snapshot, recap: &crate::recap::State) -> Result<()> {
         let mut row = v.row.clone();
         row.saved = true;
         if self
             .0
             .execute(
-                "UPDATE calls SET transcript=?,metadata=? WHERE id=?",
+                "UPDATE calls SET transcript=?,metadata=?,recap=? WHERE id=?",
                 params![
                     serde_json::to_string(&v.lines).map_err(|_| ERR)?,
                     serde_json::to_string(&row).map_err(|_| ERR)?,
+                    recap.stored()?,
                     row.id
                 ],
             )
@@ -111,6 +123,27 @@ impl Db {
         {
             return Err("Record missing.".into());
         }
+        Ok(())
+    }
+    pub fn recap(&self, id: &str) -> Result<crate::recap::State> {
+        let text: Option<String> = self.0
+            .query_row(
+                "SELECT recap FROM calls WHERE id=? AND transcript IS NOT NULL AND recap IS NOT NULL",
+                [id],
+                |r|r.get(0),
+            )
+            .optional()
+            .map_err(|_|ERR)?;
+        text.map_or(Ok(crate::recap::State::Local), |v| parse(&v))
+    }
+    pub fn finish_recap(&self, id: &str, recap: &crate::recap::State) -> Result<()> {
+        // Approval may race the network reply. Never create records or write to unsaved calls.
+        self.0
+            .execute(
+                "UPDATE calls SET recap=? WHERE id=? AND transcript IS NOT NULL",
+                params![recap.stored()?, id],
+            )
+            .map_err(|_| ERR)?;
         Ok(())
     }
     pub fn transcript(&self, id: &str) -> Result<Vec<Line>> {
@@ -128,4 +161,45 @@ impl Db {
             .map_err(|_| ERR)?;
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn prior_databases_keep_saved_dialogue_and_require_explicit_recap_opt_in() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE prefs(id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE calls(id TEXT PRIMARY KEY, started INTEGER NOT NULL, metadata TEXT NOT NULL, transcript TEXT);").unwrap();
+    let mut prior = serde_json::to_value(Preferences::default()).unwrap();
+    prior.as_object_mut().unwrap().remove("autoRecap");
+    conn.execute("INSERT INTO prefs VALUES(2,?)", [prior.to_string()])
+        .unwrap();
+    let mut call = crate::tests::new_call();
+    call.view.row.phase = Phase::Ended;
+    call.view.row.saved = true;
+    call.line("Remote", "Thanks.", 0, 0, false);
+    let row = &call.view.row;
+    conn.execute(
+        "INSERT INTO calls VALUES(?,?,?,?)",
+        params![
+            row.id,
+            i64::try_from(row.started).unwrap(),
+            serde_json::to_string(row).unwrap(),
+            serde_json::to_string(&call.view.lines).unwrap()
+        ],
+    )
+    .unwrap();
+    let db = Db::open(conn).unwrap();
+    assert!(!db.setup().unwrap().auto_recap);
+    db.save_setup(&Preferences {
+        auto_recap: true,
+        ..Default::default()
+    })
+    .unwrap();
+    let db = Db::open(db.0).unwrap();
+    assert!(db.setup().unwrap().auto_recap);
+    assert_eq!(db.transcript(&row.id).unwrap()[0].text, "Thanks.");
+    assert!(matches!(
+        db.recap(&row.id).unwrap(),
+        crate::recap::State::Local
+    ));
 }

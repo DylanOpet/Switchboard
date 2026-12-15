@@ -108,7 +108,14 @@ export function initial(live = false): Draft {
   };
 }
 export type Rehearsal =
-  "conversation" | "answered" | "unavailable" | "requiresCallerId";
+  | "conversation"
+  | "appointment"
+  | "billing"
+  | "support"
+  | "inquiry"
+  | "answered"
+  | "unavailable"
+  | "requiresCallerId";
 export type Handoff = {
   suffix: string | null;
   unavailable: string;
@@ -199,35 +206,4 @@ export async function api<T = void>(
   if (import.meta.env.DEV)
     return (await import("./preview")).preview(name, args) as T;
   throw new Error("Open the Switchboard desktop app.");
-}
-export function highlight(lines: Line[]) {
-  const remote = lines.filter((line) => line.role === "Remote");
-  const action = remote.filter((line) =>
-    /confirm|appointment|open|available|will |can |please (?!do\b)\w|next|time|book|call (?:from|back)|extension|[0-9]/i.test(
-      line.text,
-    ),
-  );
-  return (action.at(-1) ?? remote.at(-1))?.text;
-}
-
-// Return attributed evidence. Never infer a booking or a completed transaction.
-export function recap(lines: Line[]) {
-  const remote = highlight(lines);
-  const request = lines
-    .filter(
-      (l) =>
-        l.role === "Remote" &&
-        /\b(call (?:us )?(?:back|from)|email|bring|send|please (?!do\b)\w+|follow up|need you|make sure|ask for extension|caller id)\b/i.test(
-          l.text,
-        ),
-    )
-    .at(-1)?.text;
-  const assistant = lines.filter((l) => l.role === "Assistant").at(-1)?.text;
-  const operator = lines.filter((l) => l.role === "Operator").at(-1)?.text;
-  return [
-    ["Remote response", remote],
-    ["Possible follow-up", request !== remote ? request : undefined],
-    ["Last instruction", operator],
-    ["Assistant’s last words", assistant],
-  ].filter((item): item is [string, string] => Boolean(item[1]));
 }

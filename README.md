@@ -12,7 +12,9 @@ https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
 
 ## Try it without an account
 
-Open Switchboard and choose **Try a free simulation**. Watch the orange assistant track and the green remote track as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
+Open Switchboard and choose **Try a free simulation**. Watch the Assistant and Remote tracks as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
+
+**In the 0.5.0 test build**, try **Review simulation → Rehearsal → Example conversations**. Choose an appointment, billing credit, support case or general inquiry. Select a time in the summary to see the exact message behind it. Use the **Simulation** menu to compare the other examples instantly. The Windows download above is the published 0.4.0 release.
 
 To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
 
@@ -53,6 +55,7 @@ Live calling uses your own [OpenAI API project](https://platform.openai.com/) an
 ## What stays private
 
 - The desktop app uses [GPT-Live 1.1](https://developers.openai.com/api/docs/models/gpt-live-1.1) and [outbound SIP](https://developers.openai.com/api/docs/guides/voice-sip) directly. There is no Switchboard account server. OpenAI and the carrier process live calls. Your project key and SIP credentials are stored in the operating system’s credential store.
+- The test build offers optional AI recaps for connected live calls under **Settings → Privacy**. They send spoken dialogue to OpenAI for a separate paid summary. Local highlights work with this option off.
 - The assistant uses live transcription even when recording is off. Saving a transcript requires your approval. Audio recording is off by default, with separate controls for the spoken notice and a per-call consent confirmation.
 - Call metadata, saved transcripts and optional recordings stay on your device. Protect the local files and backups. Confirm permission to call, use an AI voice, transcribe and record before dialing. A greeting setting cannot determine which rules apply.
 

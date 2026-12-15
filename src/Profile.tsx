@@ -110,7 +110,13 @@ export function Profile({
             </button>
           </div>
           {hidden ? (
-            <p className="saved-fields">
+            <p
+              className={
+                available.length && !details
+                  ? "saved-fields safe"
+                  : "saved-fields muted"
+              }
+            >
               {details
                 ? "Edits hidden until you save or cancel."
                 : available.length

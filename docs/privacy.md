@@ -31,13 +31,23 @@ The app cannot determine the law for a particular call or guarantee what a liste
 
 Switchboard requests `store: false` for GPT-Live sessions. OpenAI’s [API data controls](https://developers.openai.com/api/docs/guides/your-data) describe separate abuse-monitoring retention and organization-specific controls. The carrier can also retain routing and billing records. Check [Telnyx recording settings](https://support.telnyx.com/en/articles/5377454-call-recording) separately. Local recording preferences cannot change a carrier or recipient’s recording behavior.
 
+## Optional AI recaps
+
+The 0.5.0 test build keeps **Automatically summarize live calls** off by default, including upgrades. Turn it on under **Settings → Privacy** only when you have permission to send the spoken dialogue for additional processing. The choice applies to subsequent live calls, independently of audio recording and local transcript saving.
+
+After an eligible connected call ends, Switchboard makes one text request to the [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) with `store: false` using your project key. The request contains speaker roles, line numbers and the words spoken by the assistant and the other party. Those words can include personal details. It excludes audio, operator-only notes, profile fields, routing details and the original objective unless someone says them aloud. Provider retention controls still apply.
+
+At the listed [GPT-6 Luna rates](https://developers.openai.com/api/docs/models/gpt-6-luna), a recap with 2,000 input and 200 output tokens costs an estimated $0.0003, in addition to voice and carrier charges. The summary shows the estimated recap charge when usage is available. History lists the voice and carrier estimate. Check your provider bills for actual charges, including a response that timed out or could not be displayed.
+
+Simulations and opening History never request a new recap. The app falls back to local excerpts when the setting is off, the transcript is ineligible, the estimated cost would exceed the budget, the service fails or the response cannot be validated. You can save a transcript while the recap is pending. A late result can update an approved transcript but cannot recreate a deleted entry. Copying a code can put it in clipboard history or on synchronized devices.
+
 ## What stays on the computer?
 
 | Location | Contents |
 | --- | --- |
 | Windows Credential Manager or macOS Keychain | OpenAI project key, SIP username, SIP password and the assistant profile, including optional verification details. |
-| Local SQLite database | Setup progress, preferences, caller ID, allowed phone numbers, limits, call metadata and individually saved transcripts. Call records can include destination, timestamps, voice, session ID, usage, estimated cost, outcome and transfer status. |
-| Memory | Current draft, unsaved dialogue, live controls and active session data. The current unsaved transcript is lost when discarded, replaced or closed. |
+| Local SQLite database | Setup progress, preferences, caller ID, allowed phone numbers, limits, call metadata and individually saved transcripts with any associated recaps. Call records can include destination, timestamps, voice, session ID, usage, estimated cost, outcome and transfer status. |
+| Memory | Current draft, unsaved dialogue and recaps, live controls and active session data. The current unsaved transcript is lost when discarded, replaced or closed. |
 | Local recordings folder | When authorized, separate assistant and remote WAV files. Each track is mono, 24 kHz, 16-bit PCM. Missing audio events or interruptions can leave gaps or incomplete files. |
 
 The release build uses the following [application data folder](https://v2.tauri.app/reference/javascript/api/namespacepath/#applocaldatadir). Look for `switchboard.sqlite3` and, after recording, the `recordings` subfolder.
@@ -49,7 +59,7 @@ The release build uses the following [application data folder](https://v2.tauri.
 
 ## Remove local data
 
-- In **History**, open a completed call and confirm **Delete** to remove its record, saved transcript and associated local recordings. Resolve an uncertain call before deleting it.
+- In **History**, open a completed call and confirm **Delete** to remove its record, saved transcript, recap and associated local recordings. Resolve an uncertain call before deleting it.
 - Stopping a recording leaves previously recorded audio on disk. A transfer also stops local recording.
 - To remove a verification detail, edit the profile, clear the field and save. Check the allowlist separately. Existing transcripts and recordings can still contain an earlier value.
 - Remove saved credentials in **Settings → Connections**. [Rotate or revoke provider credentials](troubleshooting.md#replace-a-credential) if retiring a device or handling a leak.

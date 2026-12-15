@@ -38,6 +38,17 @@ The desktop command starts Vite and the Tauri app together. The first Rust build
 
 For a frontend-only preview, use `npm run dev` instead and open the local URL it prints. Browser data is temporary. Use fictional names and numbers. Credential import and real dialing require the native app. Never set a secret in a Vite environment variable.
 
+## Preview the new summary
+
+For a standalone Windows test build, run these commands from the repository root. Exit any other development instance first. The sample writes fictional simulation metadata to the development profile and opens the summary without dialing.
+
+```powershell
+npm run package -- --debug --no-bundle --ci --no-sign
+.\src-tauri\target\debug\switchboard.exe --summary-demo
+```
+
+The preview argument is available in debug builds only. The examples in `src/scenarios.json` supply both the desktop and the browser simulator. Append `?example=appointment`, `?example=billing`, `?example=support` or `?example=inquiry` to the local Vite URL to open a completed example in the browser. Use the **Simulation** menu in the summary to change examples. To capture the layout and exercise the mock recap states locally, run `node tests/summary.mjs --inspect`. It writes screenshots to `.qa/recaps/` and blocks external requests.
+
 ## Run the checks
 
 Close the development server first. Build the frontend before compiling native tests so Tauri has its packaged web assets.

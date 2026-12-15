@@ -385,8 +385,8 @@ export function Guide({
   const reduced = !!reduce;
   const title = welcome ? null : intro[stage];
   const transition = {
-    duration: reduced ? 0 : 0.32,
-    ease: [0.22, 0.8, 0.25, 1] as const,
+    duration: reduced ? 0 : 0.22,
+    ease: [0.22, 1, 0.36, 1] as const,
   };
   return (
     <div className={"guide " + (welcome ? "welcome" : "")}>
@@ -445,14 +445,14 @@ export function Guide({
               </motion.div>
               <motion.div
                 className="hello"
-                initial={reduced ? false : { opacity: 0, y: 14 }}
+                initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ ...transition, delay: reduced ? 0 : 0.14 }}
+                transition={{ ...transition, delay: reduced ? 0 : 0.06 }}
               >
-                <h1>Meet {profile.identity.assistant}.</h1>
+                <h1>Calls with {profile.identity.assistant}</h1>
                 <p>
-                  Your AI phone assistant. Describe the call, review the plan,
-                  and follow the conversation as it happens.
+                  Tell your AI assistant what you need, review the details, then
+                  follow the call live.
                 </p>
                 <div className="hero-actions">
                   <button
@@ -469,7 +469,7 @@ export function Guide({
                   </button>
                 </div>
                 <div className="assurance">
-                  No account or phone connection needed for the simulation
+                  No account needed for the offline simulation
                 </div>
               </motion.div>
             </motion.div>

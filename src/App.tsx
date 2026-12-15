@@ -6,13 +6,13 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { motion } from "motion/react";
 import {
   api,
   busy,
   defaults,
   defaultProfile,
   initial,
+  native,
   type DetailField,
   type ProfileSummary,
   type Call,
@@ -38,12 +38,14 @@ import { Composer, ReviewDialog } from "./Composer";
 import { Monitor } from "./Monitor";
 import { Settings } from "./Settings";
 import { Profile } from "./Profile";
+import { scenarioDraft, scenarioFor, type Scenario } from "./recap";
 import { Summary, History } from "./History";
 
 export default function App() {
   const [prefs, setPrefs] = useState<Prefs>(firstRun);
   const [guide, showGuide] = useState<Step | null>(null);
   const guideDefaults = useRef<Prefs>(firstRun);
+  const pausedDraft = useRef<{ draft: Draft; prefs: Prefs } | null>(null);
   const connection = useConnections();
   const [draft, change] = useState(initial()),
     [config, configure] = useCarrierConfig(defaults, connection),
@@ -75,7 +77,9 @@ export default function App() {
     if (c) {
       change({
         ...initial(c.live),
-        objective: "",
+        objective:
+          scenarioDraft(scenarioFor(c, c.lines) ?? "conversation").objective ??
+          "",
         destination: c.destination,
         voice: c.voice,
         record: c.recording,
@@ -91,8 +95,11 @@ export default function App() {
       ]);
       configure(config);
       setPrefs(p);
-      if (current) restore(current);
-      else change(newDraft(false, p));
+      if (current) {
+        restore(current);
+        if (!busy(current) && scenarioFor(current, current.lines))
+          showDetail({ row: current, lines: current.lines });
+      } else change(newDraft(native, p));
       if (!p.finished && !current) {
         guideDefaults.current = p;
         showGuide(p.step);
@@ -205,18 +212,36 @@ export default function App() {
     });
   }
   async function reset(next?: Draft) {
-    if (active) return;
-    await attempt(async () => {
+    if (active || pending || inFlight.current) return false;
+    wait(true);
+    const done = await attempt(async () => {
       await api("discard");
       update(null);
       change(next ?? { ...newDraft(draft.live, prefs), voice: draft.voice });
       showDetail(null);
     });
+    wait(false);
+    return done;
   }
-  function mode(live: boolean) {
+  async function simulate(p = prefs) {
+    if (pending || active || inFlight.current) return;
+    if (draft.live || call) {
+      const paused = draft.live && !call ? { draft, prefs } : null;
+      if (!(await reset(newDraft(false, p)))) {
+        showSettings(false);
+        return;
+      }
+      if (draft.live) pausedDraft.current = paused;
+    }
+    showSettings(false);
     showHistory(false);
-    if (live === draft.live || pending || active || inFlight.current) return;
-    reset(newDraft(live, prefs));
+  }
+  async function exitSimulation() {
+    const paused = pausedDraft.current;
+    const next = paused
+      ? withNewDefaults(paused.draft, paused.prefs, prefs)
+      : newDraft(true, prefs);
+    if (await reset(next)) pausedDraft.current = null;
   }
   async function prepare(target = draft) {
     if (pending || active) return;
@@ -246,7 +271,7 @@ export default function App() {
       });
       showReview(null);
       update(c);
-      change(review.draft);
+      change({ ...review.draft, ...(!c.live ? scenarioDraft(scenario) : {}) });
     });
     wait(false);
     inFlight.current = false;
@@ -263,6 +288,13 @@ export default function App() {
               : [],
       }),
     );
+  }
+  async function previewExample(scenario: Scenario) {
+    const c = await api<Call>("example_summary", { scenario });
+    update(c);
+    change({ ...initial(false), ...scenarioDraft(scenario) });
+    showDetail({ row: c, lines: c.lines });
+    refresh((n) => n + 1);
   }
   async function save() {
     if (!detail) return;
@@ -340,9 +372,10 @@ export default function App() {
         <div className="brand flex items-center">
           <Wordmark />
         </div>
-        <nav>
+        <nav aria-label="Workspace">
           <button
             className={!history ? "selected" : ""}
+            aria-current={!history ? "page" : undefined}
             onClick={() => showHistory(false)}
           >
             <ConsoleIcon />
@@ -351,6 +384,7 @@ export default function App() {
           <button
             disabled={blocked}
             className={history ? "selected" : ""}
+            aria-current={history ? "page" : undefined}
             onClick={() => showHistory(true)}
           >
             <HistoryIcon />
@@ -361,21 +395,6 @@ export default function App() {
             Profile
           </button>
         </nav>
-        <div className="modes ml-auto">
-          {[false, true].map((live) => (
-            <button
-              disabled={blocked}
-              key={String(live)}
-              aria-pressed={live === draft.live}
-              onClick={() => mode(live)}
-            >
-              {live === draft.live && (
-                <motion.span layoutId="mode" transition={{ duration: 0.16 }} />
-              )}
-              <b>{live ? "Live" : "Simulator"}</b>
-            </button>
-          ))}
-        </div>
         <button
           className="prefs"
           aria-label="Settings"
@@ -402,7 +421,11 @@ export default function App() {
         </div>
       )}
       {history ? (
-        <History version={version} open={open} />
+        <History
+          version={version}
+          open={open}
+          currentId={call?.lines.length ? call.id : undefined}
+        />
       ) : (
         <div className="workspace">
           <Composer
@@ -416,6 +439,7 @@ export default function App() {
             allow={allow}
             setup={() => resume("openai")}
             reset={() => reset()}
+            exitSimulation={native && !draft.live ? exitSimulation : undefined}
           />
           <Monitor
             call={call}
@@ -430,6 +454,7 @@ export default function App() {
       {review && (
         <ReviewDialog
           review={review}
+          autoRecap={prefs.autoRecap}
           submit={authorize}
           pending={pending}
           error={error}
@@ -450,6 +475,7 @@ export default function App() {
           persist={persist}
           editProfile={edit}
           guide={() => resume()}
+          simulate={simulate}
           close={() => showSettings(false)}
           saved={(c, p) => {
             configure(c);
@@ -461,7 +487,13 @@ export default function App() {
       {profileDialog}
       {detail && (
         <Summary
+          key={detail.row.id}
           {...detail}
+          previewExample={
+            call?.id === detail.row.id && !call.live
+              ? previewExample
+              : undefined
+          }
           close={() => showDetail(null)}
           changed={changed}
           setup={!detail.row.live ? () => resume() : undefined}

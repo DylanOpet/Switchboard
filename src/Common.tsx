@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { motion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { type Line, time } from "./model";
 
@@ -8,22 +8,32 @@ export function Dialog({
   children,
   close,
   wide = false,
+  extra,
+  styleName,
 }: {
   heading: string;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  extra?: ReactNode;
+  styleName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const reduced = useReducedMotion();
+  // Close while the dialog is still attached so the browser restores focus
+  // to its launcher, including a keyboard-selected history entry.
+  useLayoutEffect(() => {
     const node = ref.current!;
     node.showModal();
+    node
+      .querySelector<HTMLElement>(".dialog-head h2[tabindex]")
+      ?.focus({ preventScroll: true });
     return () => node.close();
   }, []);
   return (
     <dialog
       ref={ref}
-      className={wide ? "wide" : ""}
+      className={styleName ?? (wide ? "wide" : "")}
       aria-label={heading}
       onCancel={(e) => {
         e.preventDefault();
@@ -35,12 +45,13 @@ export function Dialog({
       }}
     >
       <motion.section
-        initial={{ y: 6, opacity: 0 }}
+        initial={reduced ? false : { y: 6, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.14 }}
       >
         <div className="dialog-head flex items-center justify-between">
-          <h2>{heading}</h2>
+          <h2 tabIndex={styleName ? -1 : undefined}>{heading}</h2>
+          {extra}
           <button className="icon" aria-label="Close" onClick={close}>
             <X />
           </button>

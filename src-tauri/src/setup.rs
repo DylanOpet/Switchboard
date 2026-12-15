@@ -28,6 +28,8 @@ pub struct Preferences {
     pub version: u8,
     pub step: Step,
     pub finished: bool,
+    #[serde(default)]
+    pub auto_recap: bool,
     pub record_by_default: bool,
     pub announce_by_default: bool,
     pub voice: String,
@@ -39,6 +41,7 @@ impl Default for Preferences {
             version: 1,
             step: Step::Welcome,
             finished: false,
+            auto_recap: false,
             record_by_default: false,
             announce_by_default: true,
             voice: "marin".into(),
@@ -128,7 +131,7 @@ mod tests {
             serde_json::to_value(Preferences::default()).unwrap(),
             json!({
                 "version": 1, "step": "welcome", "finished": false,
-                "recordByDefault": false, "announceByDefault": true, "voice": "marin"
+                "autoRecap": false, "recordByDefault": false, "announceByDefault": true, "voice": "marin"
             })
         );
         for id in [

@@ -101,6 +101,10 @@ impl Engine {
             return Err("Review a simulation to rehearse a handoff.".into());
         }
         review.rehearsal = scenario.unwrap_or_default();
+        if let Some(example) = review.rehearsal.example() {
+            review.draft.destination = example.destination;
+            review.draft.objective = example.objective;
+        }
         let secrets = if review.draft.live {
             self.clear_to_dial()?;
             let mut secrets = Secrets::load()?;
@@ -165,6 +169,15 @@ pub fn launch(state: Shared, mut worker: Worker) {
         }
     });
     tauri::async_runtime::spawn(async move {
+        // Keep only the project key for an opted-in, live recap. Never reload SIP or profile data.
+        let recap_key = worker.secrets.as_ref().and_then(|s| {
+            lock(&state)
+                .db
+                .setup()
+                .ok()?
+                .auto_recap
+                .then(|| s.api.clone())
+        });
         let Finish(phase, msg) = if let Some(keys) = worker.secrets.take() {
             live::run(&state, &mut worker, keys).await
         } else {
@@ -193,6 +206,12 @@ pub fn launch(state: Shared, mut worker: Worker) {
         let row = row.clone();
         if let Err(e) = g.db.put(&row) {
             g.call().view.notice = e;
+        }
+        if let Some(api) = recap_key {
+            let id = row.id;
+            if let Some(input) = crate::recap::prepare(g.call()) {
+                crate::recap::launch(state.clone(), id, input, api);
+            }
         }
     });
 }
@@ -254,7 +273,25 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
         });
     }
     let scenario = w.review.rehearsal;
-    let script = if scenario != Rehearsal::Conversation {
+    let example = scenario.example();
+    let duration = example.as_ref().map_or(39, |e| e.duration);
+    let script = if let Some(example) = example {
+        example
+            .lines
+            .into_iter()
+            .map(|line| {
+                (
+                    line.ms / 1000,
+                    if line.role == "Remote" {
+                        "Remote"
+                    } else {
+                        "Assistant"
+                    },
+                    line.text,
+                )
+            })
+            .collect()
+    } else if scenario != Rehearsal::Conversation {
         let h = &w.review.handoff;
         let mut lines = vec![(0, "Assistant", opening)];
         if scenario == Rehearsal::RequiresCallerId {
@@ -381,7 +418,7 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
                             c.view.notice="Simulated ringing · No phone connection".into(),
                         Rehearsal::Unavailable if t >= 21_000 =>
                             c.view.notice="Simulated no answer · Offering a callback".into(),
-                        _ if t >= 39_000 => return Finish(Phase::Ended, "Simulation complete".into()),
+                        _ if t >= duration*1000 => return Finish(Phase::Ended, "Simulation complete".into()),
                         _ => {}
                     }
                 }

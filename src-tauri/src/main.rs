@@ -2,9 +2,11 @@
 mod audio;
 mod domain;
 mod engine;
+mod examples;
 mod live;
 mod profile;
 mod provider;
+mod recap;
 mod setup;
 mod storage;
 mod vault;
@@ -216,6 +218,18 @@ fn history(state: State<Shared>) -> Result<Vec<Record>> {
     lock(&state).db.history()
 }
 #[tauri::command]
+fn call_recap(state: State<Shared>, id: String) -> Result<recap::State> {
+    let e = lock(&state);
+    if let Some(c) = e.current.as_ref().filter(|c| c.view.row.id == id) {
+        return Ok(c.recap.clone());
+    }
+    e.db.recap(&id)
+}
+#[tauri::command]
+fn example_summary(state: State<Shared>, scenario: Rehearsal) -> Result<Snapshot> {
+    lock(&state).example(scenario)
+}
+#[tauri::command]
 fn transcript(state: State<Shared>, id: String) -> Result<Vec<Line>> {
     lock(&state).db.transcript(&id)
 }
@@ -223,13 +237,12 @@ fn transcript(state: State<Shared>, id: String) -> Result<Vec<Line>> {
 fn approve_transcript(state: State<Shared>, id: String) -> Result<()> {
     let mut e = lock(&state);
     e.available()?;
-    let v = &e
+    let c = e
         .current
         .as_ref()
         .filter(|c| c.view.row.id == id && !c.view.lines.is_empty())
-        .ok_or("Transcript no longer in memory.")?
-        .view;
-    e.db.save(v)?;
+        .ok_or("Transcript no longer in memory.")?;
+    e.db.save(&c.view, &c.recap)?;
     e.call().view.row.saved = true;
     Ok(())
 }
@@ -366,13 +379,29 @@ fn main() {
                 root.join("switchboard.sqlite3"),
             )?)
             .map_err(std::io::Error::other)?;
-            app.manage(Arc::new(Mutex::new(Engine {
+            let engine = Engine {
                 db,
                 dir: root.join("recordings"),
                 review: None,
                 current: None,
                 credential_revisions: [0; 2],
-            })));
+            };
+            #[cfg(debug_assertions)]
+            let engine = {
+                let mut e = engine;
+                if std::env::args_os().any(|a| a == "--summary-demo") {
+                    e.example(Rehearsal::Appointment)?;
+                    if let Some(window) = app.get_webview_window("main") {
+                        window.set_title(concat!(
+                            "Switchboard · ",
+                            env!("CARGO_PKG_VERSION"),
+                            " Test"
+                        ))?;
+                    }
+                }
+                e
+            };
+            app.manage(Arc::new(Mutex::new(engine)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -395,6 +424,8 @@ fn main() {
             control,
             history,
             transcript,
+            call_recap,
+            example_summary,
             approve_transcript,
             discard,
             remove,

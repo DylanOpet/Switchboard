@@ -1,76 +1,15 @@
-/* A quiet graphite surface for setup. The two speaker colors carry through
-   to the activity display and transcript in the console. */
-:root {
-  --bg: #111214;
-  --field: #101113;
-  --soft: #1a1b1e;
-  --line: #333539;
-  --edge: #46484e;
-  --muted: #acafb6;
-  --orange: #ff8838;
-  --mint: #80e4bd;
-  --ease: cubic-bezier(0.22, 0.8, 0.25, 1);
-  --control: clamp(40px, 4.9vh, 48px);
-  background: var(--bg);
-  font-variant-numeric: tabular-nums;
-}
-button.primary {
-  font-weight: 580;
-}
-button svg,
-.control svg {
-  stroke-width: 1.7;
-}
-button:active:enabled {
-  transform: none;
-}
-button {
-  transition:
-    background-color 0.16s var(--ease),
-    border-color 0.16s var(--ease),
-    color 0.16s var(--ease);
-}
-h4,
-label:not(.check),
-dt {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 0.91rem;
-  font-weight: 500;
-}
-h2,
-h3 {
-  font-weight: 590;
-}
-h2 {
-  font-size: 1.31rem;
-}
-h3 {
-  font-size: 1.13rem;
-}
-dt {
-  color: var(--muted);
-  font-weight: 440;
-}
-header {
-  background: var(--bg);
-  height: clamp(54px, 7vh, 72px);
-}
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 9px;
-  letter-spacing: -0.04em;
-  font-size: 20px;
-  font-weight: 620;
+  gap: 8px;
+  letter-spacing: -0.024em;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 1.2;
 }
 .wordmark img {
-  width: 30px;
-  height: 30px;
-}
-.brand {
-  gap: 0.75rem;
+  width: 28px;
+  height: 28px;
 }
 .startup {
   display: grid;
@@ -92,7 +31,7 @@ header {
 }
 .setup-call,
 button.next-setup {
-  color: var(--orange);
+  color: var(--accent);
   font-size: 14px;
   min-height: 36px;
 }
@@ -117,31 +56,6 @@ button.next-setup {
   width: 16px;
   height: 16px;
 }
-.demo-label {
-  font:
-    500 0.91rem "Inter Variable",
-    sans-serif;
-  color: var(--mint);
-  white-space: nowrap;
-}
-.session dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.session dd {
-  font-weight: 500;
-  text-align: right;
-}
-.session dt,
-.session dd {
-  font-size: 0.9rem;
-}
-.check {
-  font-size: 14px;
-  line-height: 1.5;
-  color: #d8d9dc;
-}
 .field-name,
 .form-stack label:not(.check),
 .guide-form label:not(.check) {
@@ -159,7 +73,7 @@ button.next-setup {
 }
 .guide,
 .startup {
-  background: #101113;
+  background: var(--bg);
 }
 .guide {
   display: flex;
@@ -218,7 +132,7 @@ button.link-button {
   text-align: left;
 }
 button.text-action {
-  color: #c1c3ca;
+  color: var(--secondary);
 }
 button.text-action:enabled:hover,
 button.link-button:enabled:hover {
@@ -226,7 +140,7 @@ button.link-button:enabled:hover {
   background: transparent;
 }
 button.link-button {
-  color: var(--orange);
+  color: var(--accent);
   font-size: 14px;
 }
 .text-action svg,
@@ -274,18 +188,18 @@ button.link-button {
 .hello h1,
 .stage-intro h1 {
   line-height: 1.085;
-  color: #f6f6f7;
-  font-weight: 575;
-  letter-spacing: -0.052em;
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.035em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .hello h1 {
-  font-size: clamp(46px, 5.2vw, 80px);
+  font-size: clamp(42px, 4.5vw, 64px);
   max-width: 1000px;
 }
 .hello p {
-  color: #b6b8bf;
+  color: var(--secondary);
   max-width: 510px;
   font-size: clamp(16px, 1.4vw, 20px);
   line-height: 1.52;
@@ -299,24 +213,16 @@ button.link-button {
   flex-wrap: wrap;
 }
 .guide .hero-actions button {
-  height: 50px;
+  height: 48px;
   min-width: 208px;
   font-size: 15px;
   padding: 0 24px;
   border-radius: 10px;
-  font-weight: 560;
-  gap: 10px;
+  font-weight: 550;
+  gap: 8px;
 }
 .hero-actions button:first-child svg {
   width: 16px;
-}
-.hero-actions button:not(.primary) {
-  border-color: #414349;
-  background: #1b1c20;
-}
-.hero-actions button:not(.primary):enabled:hover {
-  background: #28292d;
-  border-color: #595b60;
 }
 .hero-actions svg,
 .step-buttons svg {
@@ -328,7 +234,7 @@ button.link-button {
 }
 .assurance {
   font-size: 13px;
-  color: #999ca5;
+  color: var(--muted);
   margin-top: 2px;
   text-wrap: balance;
 }
@@ -361,17 +267,17 @@ button.link-button {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font: 12px var(--mono);
+  font-size: 12px;
   color: var(--muted);
-  outline: 1px solid #45464b;
+  outline: 1px solid var(--edge);
 }
 .step-nav button[aria-current] span {
-  background: var(--orange);
-  color: #191008;
-  outline-color: var(--orange);
+  background: var(--action);
+  color: white;
+  outline-color: var(--action);
 }
 .step-nav button i {
-  background: var(--orange);
+  background: var(--accent);
   height: 2px;
   position: absolute;
   inset: auto 0 -1px;
@@ -394,17 +300,17 @@ button.link-button {
   min-width: 0;
 }
 .step-no {
-  color: var(--orange);
+  color: var(--accent);
   font: 13px var(--mono);
   letter-spacing: 0.01em;
 }
 .stage-intro h1 {
-  font-size: clamp(32px, 3.75vw, 52px);
+  font-size: clamp(32px, 3.3vw, 46px);
   margin: 14px 0 18px;
 }
 .stage-intro > p {
   font-size: clamp(15px, 1.29vw, 18px);
-  color: #b7b9c0;
+  color: var(--secondary);
   line-height: 1.55;
   letter-spacing: -0.01em;
   text-wrap: pretty;
@@ -414,7 +320,7 @@ button.link-button {
   margin: 18px -16px 8px;
 }
 .stage-intro p.quote {
-  border-left: 2px solid var(--orange);
+  border-left: 2px solid var(--accent);
   font-size: clamp(16px, 1.45vw, 22px);
   color: #f5f5f7;
   line-height: 1.45;
@@ -438,7 +344,7 @@ button.link-button {
 }
 .form-note {
   font-size: 13px;
-  color: #b7bac2;
+  color: var(--muted);
 }
 .aside-hint svg,
 .form-note svg,
@@ -464,7 +370,7 @@ button.link-button {
   position: relative;
 }
 .footer-safe {
-  color: #acafb6;
+  color: var(--muted);
   font-size: 13px;
   gap: 7px;
   position: absolute;
@@ -528,7 +434,7 @@ button.link-button {
   line-height: 1.4;
 }
 .instructions li > button:hover:enabled {
-  background: #191a1d;
+  background: var(--soft);
 }
 .instructions li > button span {
   font: 13px var(--mono);
@@ -537,7 +443,7 @@ button.link-button {
   flex: none;
 }
 .instructions li > button[aria-expanded="true"] span {
-  color: var(--orange);
+  color: var(--accent);
 }
 .instructions li > button svg {
   margin-left: auto;
@@ -620,7 +526,7 @@ button.link-button {
 .guide-form label > input:not([type="checkbox"]) {
   margin-top: 6px;
   font-size: 14px;
-  height: 42px;
+  height: 40px;
 }
 .form-stack label > select {
   padding-inline: 10px;
@@ -629,8 +535,8 @@ button.link-button {
 .presets {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 8px 0 10px;
+  gap: 8px;
+  margin: 8px 0 12px;
 }
 button.pick,
 button.pick:disabled {
@@ -644,18 +550,18 @@ button.pick:disabled {
   text-align: left;
   height: auto;
   padding: 14px 16px;
-  background: #17181b;
-  border-color: #36383d;
+  background: var(--field);
+  border-color: var(--edge);
   border-radius: 9px;
-  color: #eff0f1;
+  color: var(--text);
 }
 button.pick:hover:enabled {
-  background: #1e1f22;
+  background: var(--raised);
 }
 button.pick[aria-pressed="true"],
 button.pick[aria-pressed="true"]:enabled:hover {
-  border-color: var(--orange);
-  background: #231c18;
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .pick > span {
   display: flex;
@@ -676,8 +582,8 @@ button.pick[aria-pressed="true"]:enabled:hover {
   flex-shrink: 0;
 }
 .pick[aria-pressed="true"] i {
-  color: #15100b;
-  background: var(--orange);
+  color: white;
+  background: var(--action);
   border-color: transparent;
 }
 .pick i svg {
@@ -692,10 +598,10 @@ button.pick:disabled {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
-  color: #b8bac1;
+  color: var(--secondary);
 }
 .pick:disabled small {
-  color: #9b9fa9;
+  color: var(--muted);
 }
 .presets {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -719,7 +625,8 @@ button.pick:disabled {
   font-size: 14px;
 }
 .runtime strong {
-  font: 18px var(--mono);
+  font-size: 18px;
+  font-weight: 550;
   color: var(--mint);
 }
 .slot-row,
@@ -738,18 +645,17 @@ button.pick:disabled {
 .slot-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #383a40;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  background: var(--soft);
+  background: var(--raised);
   flex: none;
 }
 .slot-icon svg {
-  width: 17px;
-  height: 17px;
-  color: #b6b9c2;
-  stroke-width: 1.7;
+  width: 18px;
+  height: 18px;
+  color: var(--secondary);
+  stroke-width: 1.65;
 }
 .slot-row strong,
 .personal-line strong,
@@ -799,8 +705,8 @@ button.pick:disabled {
 }
 .check-actions button {
   font-size: 14px;
-  height: 38px;
-  padding-inline: 14px;
+  height: 36px;
+  padding-inline: 12px;
 }
 .result {
   display: flex;
@@ -846,7 +752,7 @@ button.pick:disabled {
   height: 15px;
 }
 .next-link {
-  color: var(--orange);
+  color: var(--accent);
 }
 .test-readout {
   font: 13px var(--mono);
@@ -925,7 +831,7 @@ dialog:has(.preferences) > section {
   display: grid;
   grid-template-columns: 202px 1fr;
   min-height: 0;
-  height: min(548px, calc(94dvh - 146px));
+  height: min(584px, calc(94dvh - 136px));
   line-height: 1.54;
   font-size: 14px;
 }
@@ -936,39 +842,57 @@ dialog:has(.preferences) > section {
   gap: 4px;
   padding: 16px 12px;
   border-right: 1px solid var(--line);
-  background: #16171a;
+  background: #1a1a1d;
   overflow: auto;
 }
 .settings-tabs button {
   background: none;
-  height: 38px;
+  height: 36px;
   flex: none;
   border: 0;
   justify-content: flex-start;
   padding: 0 12px;
-  gap: 10px;
-  font-weight: 460;
-  color: #c1c3cb;
+  gap: 8px;
+  font-weight: 450;
+  color: var(--secondary);
 }
 .settings-tabs button[aria-current] {
-  color: #fafafb;
-  background: #2a2b2f;
+  color: var(--text);
+  background: var(--hover);
+  font-weight: 500;
 }
-.settings-tabs button[aria-current] svg,
-.settings-tabs button:last-child svg:first-child {
-  color: var(--orange);
+.settings-tabs button[aria-current] svg {
+  color: var(--accent);
 }
-.settings-tabs button:last-child {
+.settings-shortcuts {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.settings-tabs button:last-child svg:last-child {
+.settings-shortcuts button svg:last-child {
   margin-left: auto;
   width: 15px;
 }
 .settings-body {
   overflow-y: auto;
   min-width: 0;
-  padding: 24px 28px;
+  padding: 20px 24px;
+}
+.settings-body,
+.settings-body .credential-area {
+  gap: 12px;
+}
+.settings-body .slot-row {
+  padding-block: 8px;
+}
+.settings-body .slot-row strong + div {
+  font-size: 13px;
+  margin: 0;
+}
+.settings-body .credential-guidance {
+  color: var(--secondary);
+  text-wrap: pretty;
 }
 .settings-body > * {
   flex-shrink: 0;
@@ -1305,6 +1229,11 @@ dialog {
   .settings-body .form-title {
     flex-wrap: wrap;
   }
+  .settings-shortcuts {
+    flex-direction: row;
+    flex: none;
+    margin-top: 0;
+  }
   .settings-tabs button svg {
     display: none;
   }
@@ -1376,7 +1305,7 @@ dialog {
   transition: background-color 0.18s;
 }
 .tour-meter i.lit {
-  background: var(--orange);
+  background: var(--accent);
 }
 .tour-meter button:hover:enabled i {
   background: #f1f1f2;
@@ -1408,8 +1337,8 @@ dialog {
 .example-values {
   padding: 14px 20px 10px;
   margin: 18px 0;
-  border: 1px solid #34373b;
-  background: #121315;
+  border: 1px solid var(--edge);
+  background: var(--field);
   border-radius: 9px;
 }
 .example-values > div {
@@ -1429,7 +1358,7 @@ dialog {
 .example-values svg {
   width: 17px;
   height: 17px;
-  color: var(--orange);
+  color: var(--accent);
 }
 .example-values dl > div {
   grid-template-columns: 1fr 1fr;

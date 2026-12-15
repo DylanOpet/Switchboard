@@ -47,7 +47,7 @@ A handoff asks the carrier to connect the recipient to your phone so the assista
 
 ### Rehearse first
 
-In the console, choose **Simulator**, then **Review simulation** and select an answer, no-answer or caller-ID rehearsal. Use these scripted scenarios to learn the controls. They cannot verify a carrier transfer.
+Choose **Settings → Simulate call**, then **Review simulation** and select an answer, no-answer or caller-ID rehearsal. Use these scripted scenarios to learn the controls. They cannot verify a carrier transfer.
 
 ### Prepare the carrier and the app
 
@@ -66,4 +66,11 @@ If the original recipient is still present, **Offer callback** prompts the assis
 
 ## After the call
 
-The summary shows call timing, estimated cost and excerpts from the conversation. Confirm a booking or other commitment against the actual conversation. **Save transcript** persists the current dialogue, including operator instructions, after confirmation. If you leave it unsaved and start another call or quit, only metadata and any separately authorized recording remain.
+The 0.5.0 test build puts the main result and follow-up steps next to the transcript. Click a timestamp beside a highlight to see the words it came from. The selected time and matching words are highlighted together. Confirm commitments against the conversation, especially when someone has offered a time without booking it. Use the copy icon beside a case or confirmation code to put it on the system clipboard.
+
+- Press **Ctrl+F** on Windows or **Command+F** on Mac to find messages. **Enter** advances, **Shift+Enter** goes back and **Escape** clears the search. Compact windows have separate **Highlights** and **Transcript** views.
+- Open **Session details** for elapsed time, usage, termination reason, audio status and cost estimates. **Recording requested** indicates the setting at dial time. Check the local tracks before relying on a recording.
+- By default, live highlights use local excerpts. For an additional paid summary, enable **Settings → Privacy → Automatically summarize live calls** before review. The review shows a notice when enabled. An AI recap can make mistakes. Check the linked quotes before acting. [See what gets sent and saved](privacy.md#optional-ai-recaps).
+- **Save transcript → Approve and save** stores the conversation, including operator instructions and any AI recap, on this computer. Leave it unsaved and start another call or quit to discard the dialogue and recap. Metadata and any separately approved recordings remain.
+
+To try the examples offline, open **Review simulation → Rehearsal** and choose **Appointment availability**, **Billing credit**, **Technical support** or **General inquiry**. Let the script finish. The **Simulation** menu in a complete example opens the other scripted summaries immediately. Each selection creates a local simulation history entry. An interrupted example shows only the lines already heard.

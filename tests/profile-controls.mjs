@@ -122,7 +122,21 @@ export async function testProfileControls(browser, capture = false) {
     /Allow one automatic transfer to my phone ending in 0163/,
   );
   const dial = page.getByRole("button", { name: /^Dial / });
-  await button("Live").click();
+  await button("Review live call").waitFor();
+  assert.equal(await page.getByLabel("Destination").inputValue(), "");
+  await page.getByLabel("Call objective").fill("Keep this draft for later.");
+  await button("Settings").click();
+  await button("Simulate call").click();
+  await button("Review simulation").click();
+  assert.equal(await dial.count(), 0);
+  await button("Back").click();
+  await button("Exit simulation").click();
+  await button("Review live call").waitFor();
+  assert.equal(
+    await page.getByLabel("Call objective").inputValue(),
+    "Keep this draft for later.",
+  );
+  assert.deepEqual(await page.evaluate(() => window.mockCommands), []);
   assert.equal(await check("Record audio locally").isChecked(), false);
   await check("Record audio locally").check();
   assert.equal(

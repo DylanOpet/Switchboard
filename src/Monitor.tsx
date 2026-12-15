@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   ArrowUp,
+  Square,
   ArrowRightLeft,
   PhoneOff,
   Grip,
@@ -24,9 +25,23 @@ import {
 } from "./model";
 import { Lines } from "./Common";
 
+// The desktop and simulator both emit up to 158 samples, 160 ms apart.
+const sampleMs = 160;
+const spanMs = 157 * sampleMs;
+const tickMs = 5000;
 function Scope({ call }: { call: Call | null }) {
   const values = call?.levels ?? [];
-  const start = Math.max(0, (call?.elapsed ?? 0) - 25120);
+  const elapsed = call?.elapsed ?? 0;
+  const latest = Math.floor(elapsed / sampleMs) * sampleMs;
+  const start = Math.max(0, latest - spanMs);
+  const ticks: number[] = [];
+  for (
+    let ms = Math.ceil(start / tickMs) * tickMs;
+    ms <= start + spanMs;
+    ms += tickMs
+  )
+    ticks.push(ms);
+  const position = (ms: number) => ((ms - start) / spanMs) * 100 + "%";
   return (
     <div
       className="scope"
@@ -38,22 +53,22 @@ function Scope({ call }: { call: Call | null }) {
           <span>{role}</span>
           <svg
             preserveAspectRatio="none"
-            viewBox="0 0 948 100"
+            viewBox="0 0 942 100"
             aria-hidden="true"
           >
             <path
-              d="M0 50H948"
+              d="M0 50H942"
               stroke="currentColor"
-              strokeWidth="1.4"
-              strokeDasharray="2 4"
-              opacity=".78"
+              strokeWidth="1.2"
+              strokeDasharray="1 5"
+              opacity=".42"
             />
             <path
               d={values
                 .map((v, i) =>
                   v[index] > 1
                     ? "M" +
-                      (i * 6 + 2) +
+                      i * 6 +
                       " " +
                       (50 - v[index] * 0.43) +
                       "v" +
@@ -69,11 +84,16 @@ function Scope({ call }: { call: Call | null }) {
         </div>
       ))}
       <div className="scale">
-        {[0, 1, 2, 3, 4, 5].map((n) => (
-          <span key={n} style={{ left: n * 19.5 + "%" }}>
-            {time(start + 5000 * n).replace(/^0/, "")}
+        {ticks.map((ms) => (
+          <span
+            key={ms}
+            style={{ left: position(ms) }}
+            data-minor={ms % 10000 !== 0 || undefined}
+          >
+            {time(ms)}
           </span>
         ))}
+        {call && busy(call) && <i style={{ left: position(latest) }} />}
       </div>
     </div>
   );
@@ -420,10 +440,10 @@ export function Monitor({
         >
           {call?.capturing && busy(call) && (
             <button
-              className="icon danger"
+              className="stop-recording danger"
               onClick={() => send("stopRecording")}
             >
-              ● Stop recording
+              <Square fill="currentColor" /> Stop recording
             </button>
           )}
           {done
@@ -462,7 +482,7 @@ export function Monitor({
               ? "Review the session details in the call summary."
               : draft.live
                 ? "Live dialogue appears here after pickup."
-                : "Simulated dialogue will appear here. No calls are placed."}
+                : "Your simulation will appear here. No calls are placed."}
           </p>
         </div>
       )}
@@ -480,7 +500,7 @@ export function Monitor({
           ref={ref}
           disabled={!on}
           aria-label="Assistant instruction"
-          placeholder="Send an instruction to the assistant…"
+          placeholder="Send an instruction…"
           maxLength={500}
           value={text}
           onChange={(e) => write(e.target.value)}

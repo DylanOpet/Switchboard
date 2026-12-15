@@ -4,6 +4,7 @@ import {
   Cable,
   ChevronRight,
   Gauge,
+  Phone,
   ScanLine,
   ShieldCheck,
   UserRound,
@@ -20,6 +21,7 @@ import {
 } from "./model";
 import {
   Caller,
+  CredentialGuidance,
   Credentials,
   GuideLink,
   Limits,
@@ -43,6 +45,7 @@ const tabs = [
   ["Diagnostics", ScanLine],
 ] as const;
 type Tab = (typeof tabs)[number][0];
+type Shortcut = "setup" | "simulation";
 export function Settings({
   config,
   close,
@@ -52,6 +55,7 @@ export function Settings({
   profile,
   editProfile,
   guide,
+  simulate,
   persist,
 }: {
   config: Config;
@@ -62,6 +66,7 @@ export function Settings({
   profile: ProfileSummary;
   editProfile: () => void;
   guide: () => void;
+  simulate: (p?: Prefs) => void;
   persist: (p: Prefs) => Promise<Prefs>;
 }) {
   const [section, choose] = useState<Tab>("Connections");
@@ -70,7 +75,7 @@ export function Settings({
   const [numbers, update] = useState(config.allowlist.join("\n"));
   const [error, fail] = useState("");
   const [saving, wait] = useState(false);
-  const [confirmGuide, askToSave] = useState(false);
+  const [shortcut, askToSave] = useState<Shortcut | null>(null);
   const edited =
     JSON.stringify(local) !== JSON.stringify(config) ||
     JSON.stringify(next) !== JSON.stringify(prefs) ||
@@ -78,9 +83,17 @@ export function Settings({
   const pending = !!connection.pending || saving;
   const patch = (p: Partial<Config>) => set((c) => ({ ...c, ...p }));
   const defaults = (p: Partial<Prefs>) => write((c) => ({ ...c, ...p }));
-  async function save(openGuide = false) {
+  function openShortcut(target: Shortcut, p?: Prefs) {
+    if (target === "setup") guide();
+    else simulate(p);
+  }
+  function followShortcut(target: Shortcut) {
+    if (edited) askToSave(target);
+    else openShortcut(target);
+  }
+  async function save(target?: Shortcut) {
     if (pending) return;
-    askToSave(false);
+    askToSave(null);
     wait(true);
     fail("");
     try {
@@ -120,7 +133,7 @@ export function Settings({
       });
       const savedPrefs = await persist(next);
       saved(updated, savedPrefs);
-      if (openGuide) guide();
+      if (target) openShortcut(target, savedPrefs);
     } catch (e) {
       fail(String(e).replace(/^Error: /, ""));
     } finally {
@@ -154,23 +167,35 @@ export function Settings({
               {tab}
             </button>
           ))}
-          <button
-            disabled={pending}
-            onClick={() => (edited ? askToSave(true) : guide())}
-          >
-            <BookOpen />
-            Setup guide
-            <ChevronRight />
-          </button>
+          <div className="settings-shortcuts">
+            <button disabled={pending} onClick={() => followShortcut("setup")}>
+              <BookOpen />
+              Setup guide
+              <ChevronRight />
+            </button>
+            <button
+              disabled={pending}
+              onClick={() => followShortcut("simulation")}
+            >
+              <Phone />
+              Simulate call
+              <ChevronRight />
+            </button>
+          </div>
         </div>
         <div className="settings-body form-stack" key={section}>
           {section === "Connections" && (
             <>
+              <CredentialGuidance />
               <div className="form-title">
                 <h3>OpenAI</h3>
                 <GuideLink page="openaiKeys">API keys</GuideLink>
               </div>
-              <Credentials service="openai" connection={connection} />
+              <Credentials
+                service="openai"
+                connection={connection}
+                showGuidance={false}
+              />
               <div className="form-divider" />
               <div className="form-title">
                 <h3>Telnyx</h3>
@@ -179,7 +204,11 @@ export function Settings({
               <p className="muted">
                 {config.host} · TLS 5061 · SDES-SRTP · Digest
               </p>
-              <Credentials service="sip" connection={connection} />
+              <Credentials
+                service="sip"
+                connection={connection}
+                showGuidance={false}
+              />
               <Caller config={local} change={patch} />
             </>
           )}
@@ -223,7 +252,6 @@ export function Settings({
             <>
               <h3>Audio and transcripts</h3>
               <RecordDefaults prefs={next} change={defaults} />
-              <div className="form-divider" />
               <Personal profile={profile} edit={editProfile} />
               <p className="muted">
                 Live audio goes to OpenAI and your carrier. Call metadata, saved
@@ -335,21 +363,27 @@ export function Settings({
           Save settings
         </button>
       </div>
-      {confirmGuide && (
+      {shortcut && (
         <Dialog
-          heading="Save settings before setup?"
-          close={() => askToSave(false)}
+          heading={
+            shortcut === "setup"
+              ? "Save settings before setup?"
+              : "Save settings before simulating?"
+          }
+          close={() => askToSave(null)}
         >
           <div className="dialog-body">
             <p>
-              Your changes will carry over to the setup guide if you save them.
-              Credential changes already apply.
+              Save your changes or discard them before continuing. Credential
+              changes already apply.
             </p>
           </div>
           <div className="actions">
-            <button onClick={() => askToSave(false)}>Keep editing</button>
-            <button onClick={guide}>Discard changes</button>
-            <button className="primary" onClick={() => void save(true)}>
+            <button onClick={() => askToSave(null)}>Keep editing</button>
+            <button onClick={() => openShortcut(shortcut)}>
+              Discard changes
+            </button>
+            <button className="primary" onClick={() => void save(shortcut)}>
               Save and open
             </button>
           </div>

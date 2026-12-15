@@ -180,6 +180,10 @@ impl Draft {
 pub enum Rehearsal {
     #[default]
     Conversation,
+    Appointment,
+    Billing,
+    Support,
+    Inquiry,
     Answered,
     Unavailable,
     RequiresCallerId,
@@ -329,6 +333,7 @@ pub struct Snapshot {
     pub handoff: Handoff,
 }
 pub struct Call {
+    pub recap: crate::recap::State,
     pub view: Snapshot,
     pub config: Settings,
     pub seen: HashSet<String>,
@@ -389,6 +394,7 @@ impl Call {
             assistant_turns: 0,
         };
         Self {
+            recap: crate::recap::State::Local,
             view: Snapshot {
                 row,
                 lines: vec![],

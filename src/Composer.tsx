@@ -11,6 +11,7 @@ import {
   Play,
   ClipboardCheck,
 } from "lucide-react";
+import { example, scenarios } from "./recap";
 import { international } from "./setup";
 import { Check, Dialog, Pairs } from "./Common";
 import {
@@ -40,6 +41,7 @@ type Props = {
   allow: () => void;
   setup: () => void;
   reset: () => void;
+  exitSimulation?: () => void;
   pending: boolean;
 };
 export function Composer({
@@ -52,6 +54,7 @@ export function Composer({
   allow,
   setup,
   reset,
+  exitSimulation,
   pending,
 }: Props) {
   const locked = !!call || pending;
@@ -184,6 +187,15 @@ export function Composer({
           Set up live calls
         </button>
       )}
+      {exitSimulation && !busy(call) && (
+        <button
+          className="setup-call"
+          onClick={exitSimulation}
+          disabled={pending}
+        >
+          Exit simulation
+        </button>
+      )}
       <section className="session">
         <h3>Session</h3>
         <Pairs
@@ -204,12 +216,14 @@ export function Composer({
 
 export function ReviewDialog({
   review: r,
+  autoRecap,
   close,
   submit,
   pending,
   error,
 }: {
   review: Review;
+  autoRecap: boolean;
   close: () => void;
   submit: (
     consent: boolean,
@@ -226,13 +240,16 @@ export function ReviewDialog({
   const [autoHandoff, setAutoHandoff] = useState(false);
   const [scenario, setScenario] = useState<Rehearsal>("conversation");
   const { draft: d, config: c } = r;
+  const sample = d.live ? undefined : example(scenario);
   return (
     <Dialog
       heading={d.live ? "Authorize outbound call" : "Review simulation"}
       close={close}
     >
       <div className={d.live ? "dialog-body live-review" : "dialog-body"}>
-        <h3 className="number">{phone(d.destination)}</h3>
+        <h3 className="number">
+          {phone(sample?.destination ?? d.destination)}
+        </h3>
         <p className="muted">
           {title(d.voice)} ·{" "}
           {d.live
@@ -250,11 +267,13 @@ export function ReviewDialog({
             {(0.05 + c.carrierRate).toFixed(c.carrierRate > 0 ? 4 : 2)}/min
             {c.carrierRate === 0 ? " excluding carrier charges" : ""}. Actual
             charges can exceed the limit.
+            {autoRecap &&
+              " AI recap is on. OpenAI will receive the spoken transcript for a separate paid summary after the call."}
           </p>
         ) : (
           <>
             <p className="safe">
-              Scripted simulator. No phone connection, API usage or charges.
+              This simulation runs offline. No one is called or charged.
             </p>
             <label>
               Rehearsal
@@ -264,6 +283,13 @@ export function ReviewDialog({
                 onChange={(e) => setScenario(e.target.value as Rehearsal)}
               >
                 <option value="conversation">Standard conversation</option>
+                <optgroup label="Example conversations">
+                  {scenarios.map((key) => (
+                    <option key={key} value={key}>
+                      {example(key)?.label}
+                    </option>
+                  ))}
+                </optgroup>
                 <option value="answered">Handoff · I answer</option>
                 <option value="unavailable">Handoff · No answer</option>
                 <option value="requiresCallerId">
@@ -274,21 +300,23 @@ export function ReviewDialog({
           </>
         )}
         <h4>Objective</h4>
-        <p className="preserve">{d.objective}</p>
+        <p className="preserve">{sample?.objective ?? d.objective}</p>
         <h4>Public introduction</h4>
-        <p className="opening">{r.intro}</p>
-        <p className="muted">
-          {d.live &&
-            !d.topic &&
-            "A short, general reason will be drawn from the objective. "}
-          {d.live
-            ? "The assistant is prompted to use the same opening for screening and voicemail."
-            : "Rehearsal uses a scripted conversation."}
-          {d.record &&
-            (d.omitRecordingNotice
-              ? " Recording will start without a spoken notice."
-              : " The assistant will be asked to announce recording. Verify that you hear it.")}
-        </p>
+        <p className="opening">{sample?.lines[0].text ?? r.intro}</p>
+        {(d.live || d.record) && (
+          <p className="muted">
+            {d.live &&
+              !d.topic &&
+              "A short, general reason will be drawn from the objective. "}
+            {d.live
+              ? "The assistant is prompted to use the same opening for screening and voicemail."
+              : null}
+            {d.record &&
+              (d.omitRecordingNotice
+                ? " Recording will start without a spoken notice."
+                : " The assistant will be asked to announce recording. Verify that you hear it.")}
+          </p>
+        )}
         <details>
           <summary>Assistant rules</summary>
           <p>{r.greeting}</p>

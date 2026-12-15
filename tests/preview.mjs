@@ -1,5 +1,6 @@
 // Development preview only. Cannot access the OS vault or originate a call.
 import { chromium } from "playwright";
+import axe from "axe-core";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { testProfileControls } from "./profile-controls.mjs";
@@ -21,6 +22,50 @@ try {
   const btn = (name) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
   await btn("Open console").click();
+  await page.addScriptTag({ content: axe.source });
+  const audit = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    const violations = await page.evaluate(async () =>
+      (
+        await window.axe.run(document, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+          },
+        })
+      ).violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => n.target),
+        v.nodes[0].failureSummary,
+      ]),
+    );
+    assert.deepEqual(violations, []);
+  };
+  await page.getByRole("button", { name: "Review simulation" }).waitFor();
+  assert.equal(
+    await page.locator('nav [aria-current="page"]').innerText(),
+    "Console",
+  );
+  assert.deepEqual(await page.locator(".scale span").allTextContents(), [
+    "00:00",
+    "00:05",
+    "00:10",
+    "00:15",
+    "00:20",
+    "00:25",
+  ]);
+  assert.equal(await page.locator(".scale i").count(), 0);
+  const surface = (control) =>
+    control.evaluate(async (el) => {
+      // Read the resting color after the enabled-state transition.
+      await Promise.all(
+        el.getAnimations().map((animation) => animation.finished),
+      );
+      return getComputedStyle(el).backgroundColor;
+    });
+  assert.ok(await btn("End call").isDisabled());
+  assert.equal(await surface(btn("End call")), await surface(btn("Transfer")));
+  await audit();
   await btn("Profile").click();
   await dialog.getByLabel("Calling for").fill("Alex Reed");
   await btn("Add private details").click();
@@ -63,6 +108,14 @@ try {
   await page.getByText("Connected", { exact: true }).waitFor();
   await page.getByRole("log").getByText(opening, { exact: true }).waitFor();
   assert.ok(await btn("Profile").isDisabled());
+  assert.equal(await page.locator(".scale i").count(), 1);
+  assert.notEqual(
+    await surface(btn("End call")),
+    await surface(btn("Transfer")),
+  );
+  assert.ok(await btn("Send instruction").isDisabled());
+  const inactiveSend = await surface(btn("Send instruction"));
+  await audit();
   assert.equal(await btn("Details").count(), 0);
   if (process.argv.includes("--capture"))
     await page.getByText("00:24", { exact: true }).waitFor({ timeout: 30000 });
@@ -76,31 +129,53 @@ try {
   await page
     .getByRole("textbox", { name: "Assistant instruction" })
     .fill("Ask about parking.");
+  assert.notEqual(await surface(btn("Send instruction")), inactiveSend);
   await btn("Send instruction").click();
   await page.getByText("Ask about parking.").waitFor();
   await btn("End call").click();
   await dialog.getByText("In memory only").waitFor();
   await dialog.getByRole("button", { name: "Save transcript" }).click();
+  await dialog.getByText(/Reloading clears it/).waitFor();
   await btn("Approve and save").click();
-  await dialog.getByText("Saved locally").waitFor();
+  await dialog.getByText("Saved until reload").waitFor();
   await btn("Done").click();
   await btn("History").click();
   await page.getByText("Call history", { exact: true }).waitFor();
+  const history = page.getByRole("table", { name: "Simulated calls" });
+  await history.getByText("Preview only").waitFor();
+  assert.equal(
+    await history.getByRole("columnheader", { name: "Transcript" }).count(),
+    1,
+  );
+  assert.equal(
+    await page.locator('nav [aria-current="page"]').innerText(),
+    "History",
+  );
+  await audit();
+  const entry = history.getByRole("button", { name: /Open summary for/ });
+  await entry.focus();
+  await page.keyboard.press("Enter");
+  await dialog.getByText("Saved until reload").waitFor();
+  await btn("Done").click();
+  assert.ok(await entry.evaluate((e) => e === document.activeElement));
+  for (const width of [920, 740, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    assert.ok(
+      await history.evaluate(
+        (el) =>
+          el.scrollWidth <= el.parentElement.clientWidth &&
+          el.parentElement.scrollWidth <= el.parentElement.clientWidth,
+      ),
+    );
+  }
+  await page.setViewportSize({ width: 1280, height: 850 });
   await btn("Console").click();
   await btn("New call").click();
-  await btn("Live").click();
-  await btn("Review live call").waitFor();
-  assert.equal(
-    await page.getByRole("textbox", { name: "Destination" }).inputValue(),
-    "",
-  );
-  await btn("Review live call").click();
-  await page.getByRole("alert").waitFor();
-  assert.match(
-    await page.getByRole("alert").innerText(),
-    /require the Switchboard desktop app/,
-  );
-  await btn("Simulator").click();
+  assert.equal(await page.getByRole("group", { name: "Call mode" }).count(), 0);
+  await btn("Settings").click();
+  await btn("Simulate call").click();
+  await btn("Review simulation").waitFor();
+  assert.equal(await btn("Exit simulation").count(), 0);
   // Advance only the preview clock. Exercise all three scripted outcomes
   // without reading credentials, changing the allowlist or opening a socket.
   const epoch = Date.now();
@@ -155,12 +230,17 @@ try {
     const size = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       width: innerWidth,
+      aside:
+        document.querySelector("aside").scrollHeight -
+        document.querySelector("aside").clientHeight,
       main: document.querySelector("main").scrollHeight,
       available: document.querySelector("main").clientHeight,
     }));
     assert.ok(size.scroll <= size.width, JSON.stringify(size));
-    if (width >= 920)
+    if (width >= 920) {
       assert.ok(size.main <= size.available + 1, JSON.stringify(size));
+      assert.ok(size.aside <= 1, JSON.stringify(size));
+    }
   }
   assert.deepEqual(errors, []);
   await testProfileControls(

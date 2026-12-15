@@ -27,20 +27,20 @@ function draw(
     const ink = ctx.createLinearGradient(0, 0, w, 0);
     const colors =
       voice === 0
-        ? ["#ff701c", "#ff8b38", "#ffc180"]
+        ? ["#3894ff", "#65b1ff", "#b0dbff"]
         : ["#9ce7d4", "#5ed7b1", "#39c994"];
     if (solo) {
-      ink.addColorStop(0, "#ff812600");
+      ink.addColorStop(0, "#5baaff00");
       ink.addColorStop(0.28, colors[0]);
       ink.addColorStop(0.6, colors[2]);
-      ink.addColorStop(1, "#ff812600");
+      ink.addColorStop(1, "#5baaff00");
     } else if (voice === 0) {
-      ink.addColorStop(0, "#ff8b3200");
+      ink.addColorStop(0, "#5baaff00");
       ink.addColorStop(0.18, colors[0]);
       ink.addColorStop(0.39, colors[1]);
       ink.addColorStop(0.5, colors[2]);
-      ink.addColorStop(0.66, "#ff995400");
-      ink.addColorStop(1, "#ff995400");
+      ink.addColorStop(0.66, "#5baaff00");
+      ink.addColorStop(1, "#5baaff00");
     } else {
       ink.addColorStop(0, "#55d3ae00");
       ink.addColorStop(0.35, "#55d3ae00");
