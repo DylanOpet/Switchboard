@@ -53,11 +53,12 @@ cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 npm run notices -- --check
+npm run test:docs
 npm run test:privacy
 npm run privacy -- --history
 ```
 
-The setup test exercises keyboard focus and runs automated accessibility checks at desktop size. Inspect the other viewport sizes with `npm run test:setup -- --inspect`. The screenshots under `.qa/` use fictional values. The history check requires a full Git clone and scans the working tree, index, commits, and tags. Review visual media manually before publishing.
+The documentation check looks for missing images, broken internal links and outdated download names. Stage any new help files before running it. The setup test exercises keyboard focus and runs automated accessibility checks at desktop size. Inspect the other viewport sizes with `npm run test:setup -- --inspect`. The screenshots under `.qa/` use fictional values. The history check requires a full Git clone and scans the working tree, index, commits, and tags. Review visual media manually before publishing.
 
 Two manual credential-store checks use temporary entries with test data. They are skipped by the normal Rust test run. On an isolated desktop account with an accessible OS vault, run them separately.
 
@@ -66,7 +67,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked native_store_round_trip
 cargo test --manifest-path src-tauri/Cargo.toml --locked native_profile_edits_and_removal -- --ignored
 ```
 
-The [desktop workflow](../.github/workflows/desktop.yml) also runs dependency audits and checks the native Windows and macOS builds. Keep live credentials, telephone calls and production call logs out of automated tests and continuous integration. Use a separate, explicitly authorized [supervised test](getting-started.md#6-call-your-own-phone) for carrier routing. A green build alone does not establish live calling or transfer behavior.
+The [desktop workflow](../.github/workflows/desktop.yml) also audits dependencies and checks the native Windows and macOS builds. On a clean GitHub-hosted Mac, the startup check launches a disposable, ad hoc signed copy, waits for the local database and verifies that no calls or preferences were created. The check does not interact with the UI or test the carrier. Keep live credentials, telephone calls and production call logs out of automated tests and continuous integration. Use a separate, explicitly authorized [supervised test](getting-started.md#6-call-your-own-phone) for carrier routing. A green build alone does not establish live calling or transfer behavior.
 
 ## Desktop smoke test
 

@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run src",
+    "test:docs": "node tests/documentation.mjs",
     "test:privacy": "node --test tests/privacy.test.mjs",
     "tauri": "node scripts/tauri.cjs",
     "desktop": "node scripts/tauri.cjs dev",

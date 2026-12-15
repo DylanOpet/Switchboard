@@ -148,7 +148,7 @@ check(
   "Expected a Windows x64 executable",
 );
 const digest = sha256(installer);
-writeFileSync(join(temporary, "SHA256SUMS.txt"), digest + "  " + slug + "\n");
+writeFileSync(join(temporary, "SHA256SUMS.txt"), digest + " *" + slug + "\n");
 script("privacy", "--artifacts", temporary);
 check(sha256(installer) === digest, "Installer changed during verification");
 check(

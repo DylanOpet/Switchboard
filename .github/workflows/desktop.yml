@@ -56,6 +56,7 @@ jobs:
       - name: Load pinned Rust toolchain
         run: rustc --version
       - run: npm ci
+      - run: npm run test:docs
       - run: npm run test:privacy
       - run: npm run privacy -- --history
       - run: npm run notices -- --check
@@ -81,6 +82,9 @@ jobs:
           cmp LICENSE "$app/Contents/Resources/LICENSE.txt"
           cmp THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
           npm run privacy -- --artifacts "$app"
+      - name: Launch a fresh Mac copy and check native startup
+        if: runner.os == 'macOS' && github.event_name == 'push'
+        run: bash scripts/smoke-macos.sh
       - name: Build per-user Windows installer
         if: runner.os == 'Windows'
         run: npm run package -- --ci --no-sign --bundles nsis
@@ -128,9 +132,25 @@ jobs:
           version="$(printf '%s' "$GITHUB_REF_NAME" | cut -c 2-)"
           installer="Switchboard-Desktop_${version}_x64-setup.exe"
           test -f "$installer"
-          sha256sum "$installer" | cmp - SHA256SUMS.txt
+          sha256sum --binary "$installer" | cmp - SHA256SUMS.txt
+          guide="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs"
+          cat > "$RUNNER_TEMP/release.md" <<EOF
+          **Windows x64** · [Install and try the simulator]($guide/getting-started.md) · [Build from source]($guide/development.md)
+
+          Download **$installer** and **SHA256SUMS.txt** below. The installer is unsigned. [Compare the SHA-256 checksum]($guide/development.md#verify-a-download) before running it.
+
+          ### Your first minute
+
+          1. Choose **Try a free simulation**. Follow both speakers in the transcript, end the rehearsal and inspect the summary. No accounts or charges are involved.
+          2. Open **Set up live calls** to preview a greeting and walk through OpenAI and Telnyx with illustrated examples.
+          3. Use your own phone for the first supervised test. Review your limits and [privacy options]($guide/privacy.md) before authorizing a paid call.
+
+          Live calls use your own OpenAI project and SIP line. The [call controls guide]($guide/call-controls.md) covers instructions, keypad tones, transfer and callback. A passing build cannot confirm your carrier's routing or transfer support.
+
+          macOS is available as a source build. This release provides a Windows installer only.
+          EOF
           gh release create "$GITHUB_REF_NAME" "$installer" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "Switchboard Desktop $GITHUB_REF_NAME" \
-            --notes "Windows x64 per-user installer, unsigned. Verify SHA-256 against SHA256SUMS.txt before running. Start with the free offline simulation. Live calling uses your own OpenAI project and SIP carrier. macOS source builds are available for evaluation."
+            --notes-file "$RUNNER_TEMP/release.md"
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
