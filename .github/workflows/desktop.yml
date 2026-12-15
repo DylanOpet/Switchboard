@@ -91,6 +91,11 @@ jobs:
       - name: Verify installer, extract, inspect and checksum
         if: runner.os == 'Windows'
         run: npm run release:stage
+      - name: Install on a clean Windows runner and check native startup
+        if: runner.os == 'Windows' && github.event_name == 'push'
+        shell: pwsh
+        timeout-minutes: 6
+        run: ./scripts/smoke-windows.ps1
       - name: Check generated files did not modify sources
         run: git diff --quiet
       - name: Store scanned Windows files for the release job

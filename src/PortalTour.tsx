@@ -209,8 +209,8 @@ export function PortalTour({
                 {frame.rows.map(([k, v], i) => (
                   <motion.div
                     key={k}
-                    initial={{ opacity: 0, y: reduced ? 0 : 5 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={{ y: reduced ? 0 : 5 }}
+                    animate={{ y: 0 }}
                     transition={{
                       duration: reduced ? 0 : 0.2,
                       delay: reduced ? 0 : 0.055 * i,

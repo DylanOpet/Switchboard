@@ -1,6 +1,7 @@
 // Only a successful scan moves the installer out of the local inspection folder.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   copyFileSync,
   existsSync,
@@ -155,5 +156,18 @@ check(
   dirname(realpathSync(temporary)) === rootOut && dirname(output) === rootOut,
   "Invalid release directory",
 );
-renameSync(temporary, output);
+// A freshly written executable can be held briefly by a Windows file scanner.
+// Retry only the local directory rename. Never overwrite another staged build.
+for (let attempt = 0; ; attempt++) {
+  check(!existsSync(output), "Another process already staged this release.");
+  try {
+    renameSync(temporary, output);
+    break;
+  } catch (error) {
+    if (attempt >= 8 || !["EPERM", "EACCES", "EBUSY"].includes(error.code))
+      throw error;
+    await delay(Math.min(1000, 100 * 2 ** attempt));
+    check(sha256(installer) === digest, "Installer changed while staging.");
+  }
+}
 console.log("Staged releases/" + tag + "/" + slug + "\nSHA-256 " + digest);

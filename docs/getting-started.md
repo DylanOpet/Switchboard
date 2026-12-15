@@ -105,6 +105,9 @@ Keep your mobile, the desktop app and the Telnyx portal nearby. A prepared draft
    ![The final setup screen checks readiness before preparing a sound check](images/review.png)
 
 3. In **Authorize outbound call**, check caller ID, destination, AI greeting, objective, time and cost. Leave private details, recording and automatic transfer off. If you have permission to call and transcribe, authorize **one** paid call and select **Dial** once. If the two-minute review expires, go **Back** and choose **Review live call** again.
+
+   ![The authorization dialog shows a fictional number, estimated charges and the unchecked paid-call permission. Dial is disabled.](images/authorize.png)
+
 4. Answer your phone. Verify the greeting, say “ocean,” and listen for the reply. Check that the transcript shows both speakers. Select **End call** when done.
 5. Read the summary and compare [OpenAI usage](https://platform.openai.com/usage) with the Telnyx call record. Save a transcript only if you want a local copy.
 

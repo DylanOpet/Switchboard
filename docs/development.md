@@ -67,7 +67,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked native_store_round_trip
 cargo test --manifest-path src-tauri/Cargo.toml --locked native_profile_edits_and_removal -- --ignored
 ```
 
-The [desktop workflow](../.github/workflows/desktop.yml) also audits dependencies and checks the native Windows and macOS builds. On a clean GitHub-hosted Mac, the startup check launches a disposable, ad hoc signed copy, waits for the local database and verifies that no calls or preferences were created. The check does not interact with the UI or test the carrier. Keep live credentials, telephone calls and production call logs out of automated tests and continuous integration. Use a separate, explicitly authorized [supervised test](getting-started.md#6-call-your-own-phone) for carrier routing. A green build alone does not establish live calling or transfer behavior.
+The [desktop workflow](../.github/workflows/desktop.yml) also audits dependencies and checks the native Windows and macOS builds. On fresh GitHub-hosted runners, the Windows check runs the per-user installer and compares its installed files with the inspected payload. The Mac check launches a disposable, ad hoc signed copy. Both wait for the local database and verify that startup created no calls or saved preferences. Neither check operates the user interface or tests the carrier. Keep live credentials, telephone calls and production call logs out of automated tests and continuous integration. Use a separate, explicitly authorized [supervised test](getting-started.md#6-call-your-own-phone) for carrier routing. A green build alone does not establish live calling or transfer behavior.
 
 ## Desktop smoke test
 

@@ -18,7 +18,15 @@ let browser;
 const errors = [];
 const accessibility = [];
 async function audit(page, name) {
+  // Wait for the actual reading state, including any staggered Motion effects.
   await page.waitForTimeout(250);
+  await page.waitForFunction(() =>
+    [
+      ...document.querySelectorAll(
+        ".guide-stage,.tour-scene,.example-values dl > div,dialog[open] > section",
+      ),
+    ].every((el) => getComputedStyle(el).opacity === "1"),
+  );
   const findings = await page.evaluate(async () => {
     const result = await window.axe.run(document, {
       runOnly: {
@@ -115,7 +123,7 @@ async function fixture(page) {
               return {
                 status: "verified",
                 message:
-                  "Key accepted. GPT-Live 1.1 is visible to this project. SIP access requires a supervised test.",
+                  "This project can access GPT-Live 1.1. No call was placed.",
               };
             if (registrar) {
               registrar = false;
@@ -137,7 +145,17 @@ async function fixture(page) {
               config,
               profile,
               token: "test-review",
-              intro: "Hi, I’m Avery, Alex Reed’s AI assistant.",
+              intro:
+                "Hi, I’m Avery, Alex Reed’s AI assistant. I’m calling about a quick sound check.",
+              handoff: {
+                suffix: null,
+                unavailable:
+                  "Save a name and personal phone in Profile to enable handoff.",
+                automatic: false,
+                callback:
+                  "Could you call Alex directly at the number you have on file?",
+                direct: "Is there a direct number or extension Alex can call?",
+              },
               greeting: "Use the reviewed introduction.",
               rules: "Test instructions.",
               expires: Date.now() + 120000,
@@ -202,6 +220,7 @@ async function create(native, width, height, reduce) {
         "limits",
         "privacy",
         "review",
+        "authorize",
         "console",
         "example",
       ].includes(name)
@@ -249,11 +268,11 @@ async function guide(width, height, reduce) {
   await go("Import Project key");
   await page.getByText(/Clear the clipboard manually/).waitFor();
   await go("Check OpenAI access");
-  await page.getByText(/Key accepted/).waitFor();
+  await page.getByText(/^This project can access/).waitFor();
   await go("Replace Project key");
-  assert.equal(await page.getByText(/Key accepted/).count(), 0);
+  assert.equal(await page.getByText(/^This project can access/).count(), 0);
   await go("Check OpenAI access");
-  await page.getByText(/Key accepted/).waitFor();
+  await page.getByText(/^This project can access/).waitFor();
   await screen("openai");
   await go("Continue");
   await go("Import SIP username");
@@ -317,7 +336,21 @@ async function guide(width, height, reduce) {
   await screen("review");
   await go("Prepare test call");
   await page.getByRole("dialog", { name: "Authorize outbound call" }).waitFor();
-  if (width === 1280) await audit(page, "authorize");
+  await screen("authorize");
+  const consent = page.getByRole("checkbox", {
+    name: /I have permission to call/,
+  });
+  assert.ok(
+    await consent.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.top >= 0 &&
+        r.bottom <= innerHeight &&
+        el === document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      );
+    }),
+    "The authorization checkbox must be visible beside the dial action before any scrolling",
+  );
   assert.ok(await page.getByRole("button", { name: /^Dial / }).isDisabled());
   assert.equal(await page.getByText(/recording consent is/).count(), 0);
   await go("Back");

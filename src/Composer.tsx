@@ -231,7 +231,7 @@ export function ReviewDialog({
       heading={d.live ? "Authorize outbound call" : "Review simulation"}
       close={close}
     >
-      <div className="dialog-body">
+      <div className={d.live ? "dialog-body live-review" : "dialog-body"}>
         <h3 className="number">{phone(d.destination)}</h3>
         <p className="muted">
           {title(d.voice)} ·{" "}
@@ -373,26 +373,30 @@ export function ReviewDialog({
             )}
           </section>
         )}
-        {d.live && (
-          <Check value={confirm} set={setConfirm}>
-            I have permission to call and transcribe this destination. I
-            authorize this one paid call
-            {autoHandoff ? " and the optional paid transfer" : ""}.
-          </Check>
-        )}
-        {d.record && (
-          <Check value={consent} set={setConsent}>
-            I confirm the required recording consent is in place. Save both
-            audio tracks locally.
-          </Check>
-        )}
-        {error && (
-          <p className="danger" role="alert">
-            {error}
-          </p>
-        )}
       </div>
       <div className="actions">
+        {(d.live || error) && (
+          <fieldset className="review-consent" disabled={pending}>
+            {d.live && (
+              <Check value={confirm} set={setConfirm}>
+                I have permission to call and transcribe this destination. I
+                authorize this one paid call
+                {autoHandoff ? " and the optional paid transfer" : ""}.
+              </Check>
+            )}
+            {d.record && (
+              <Check value={consent} set={setConsent}>
+                I confirm the required recording consent is in place. Save both
+                audio tracks locally.
+              </Check>
+            )}
+            {error && (
+              <p className="danger" role="alert">
+                {error}
+              </p>
+            )}
+          </fieldset>
+        )}
         <button onClick={close} disabled={pending}>
           Back
         </button>
