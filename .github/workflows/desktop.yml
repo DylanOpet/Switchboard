@@ -1,0 +1,136 @@
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Audit locked dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm audit --audit-level=high
+      - name: Verify the RustSec tool and audit the complete lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=cargo-audit-x86_64-unknown-linux-gnu-v0.23.0
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/$asset.tgz" -o audit.tgz
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  audit.tgz" | sha256sum -c -
+          tar -xzf audit.tgz "$asset/cargo-audit"
+          "$asset/cargo-audit" audit --file "$GITHUB_WORKSPACE/src-tauri/Cargo.lock"
+
+  desktop:
+    name: Desktop / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Load pinned Rust toolchain
+        run: rustc --version
+      - run: npm ci
+      - run: npm run test:privacy
+      - run: npm run privacy -- --history
+      - run: npm run notices -- --check
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install chromium
+      - run: npm run test:browser
+      - run: npm run test:setup
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Build the macOS app for validation
+        if: runner.os == 'macOS'
+        run: npm run package -- --ci --no-sign --bundles app
+      - name: Check macOS bundle resources
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="src-tauri/target/release/bundle/macos/Switchboard Desktop.app"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          test -x "$app/Contents/MacOS/$binary"
+          cmp LICENSE "$app/Contents/Resources/LICENSE.txt"
+          cmp THIRD_PARTY_NOTICES.txt "$app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
+          npm run privacy -- --artifacts "$app"
+      - name: Build per-user Windows installer
+        if: runner.os == 'Windows'
+        run: npm run package -- --ci --no-sign --bundles nsis
+      - name: Verify installer, extract, inspect and checksum
+        if: runner.os == 'Windows'
+        run: npm run release:stage
+      - name: Check generated files did not modify sources
+        run: git diff --quiet
+      - name: Store scanned Windows files for the release job
+        if: runner.os == 'Windows' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-windows-x64
+          path: |
+            releases/${{ github.ref_name }}/Switchboard-Desktop_*_x64-setup.exe
+            releases/${{ github.ref_name }}/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    name: Publish the Windows release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [dependencies, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # No repository code runs in this job. Only the installer and checksum
+      # cross the boundary into the job with permission to publish.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-windows-x64
+          path: release
+          digest-mismatch: error
+      - name: Recheck checksum and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        working-directory: release
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="$(printf '%s' "$GITHUB_REF_NAME" | cut -c 2-)"
+          installer="Switchboard-Desktop_${version}_x64-setup.exe"
+          test -f "$installer"
+          sha256sum "$installer" | cmp - SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "$installer" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Switchboard Desktop $GITHUB_REF_NAME" \
+            --notes "Windows x64 per-user installer, unsigned. Verify SHA-256 against SHA256SUMS.txt before running. Start with the free offline simulation. Live calling uses your own OpenAI project and SIP carrier. macOS source builds are available for evaluation."
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

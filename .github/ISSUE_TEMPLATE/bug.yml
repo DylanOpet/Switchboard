@@ -1,0 +1,49 @@
+name: Report a problem
+description: Share a reproducible issue using fictional data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** For a privacy or security issue, [report it privately](https://github.com/DylanOpet/Switchboard/security). Remove credentials, phone numbers, contact details, session IDs and home paths. Use the simulator if possible.
+  - type: input
+    id: version
+    attributes:
+      label: Switchboard version and operating system
+      placeholder: "0.4.0, Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did this happen?
+      options:
+        - Installation
+        - Free simulation
+        - Setup or settings
+        - Live call
+        - History
+        - Development build
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Use fictional details. Never place a call just to reproduce an issue.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+      description: Include only the relevant, sanitized portion of any error message.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed credentials, personal information, real call material and unsanitized logs.
+          required: true

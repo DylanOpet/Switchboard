@@ -1,0 +1,285 @@
+// Vite browser preview only. This module is removed from production builds.
+import {
+  busy,
+  defaults,
+  defaultProfile,
+  introduction,
+  fieldLabels,
+  initial,
+  type PrivateDetails,
+  type ProfileSummary,
+  type DetailField,
+  type Call,
+  type Config,
+  type Draft,
+  type Review,
+  type Rehearsal,
+  type Row,
+} from "./model";
+import { firstRun, type Prefs } from "./setup";
+let prefs = firstRun;
+let config = defaults,
+  review: Review | undefined,
+  call: Call | null = null;
+let records: Row[] = [];
+let profile = defaultProfile;
+let details: PrivateDetails = {
+  fullName: "",
+  birthDate: "",
+  phone: "",
+  email: "",
+  address: "",
+};
+let opening = "";
+let scenario: Rehearsal = "conversation";
+const saved = new Map<string, Call["lines"]>();
+function update() {
+  if (!call || !busy(call)) return;
+  const c = call;
+  c.elapsed = Date.now() - c.started;
+  c.estimate = (c.elapsed * 0.05) / 60000;
+  c.phase =
+    c.elapsed < 650 ? "dialing" : c.elapsed < 2400 ? "ringing" : "connected";
+  if (c.phase === "connected") c.connected = 2400;
+  const t = c.elapsed - 2400;
+  let script: [number, "Assistant" | "Remote", string][] = [
+    [0, "Assistant", opening],
+    [
+      7000,
+      "Remote",
+      "Hi there, thanks for calling Northside Auto. Let me check our schedule for this Friday afternoon. One moment please.",
+    ],
+    [
+      16000,
+      "Remote",
+      "We have an opening at 2:30 PM this Friday. Would you like me to book that for you?",
+    ],
+    [
+      21000,
+      "Assistant",
+      "Thanks. I’m only checking availability today. I’ll pass that time along.",
+    ],
+    [28000, "Remote", "Of course. Just give us a call when you’re ready."],
+  ];
+  const who =
+    profile.identity.owner.trim().split(/\s+/)[0] ||
+    "the person I’m calling for";
+  if (scenario === "requiresCallerId") {
+    script = [
+      [0, "Assistant", opening],
+      [
+        5000,
+        "Remote",
+        "We need a call from the personal phone number we have on file.",
+      ],
+      [
+        9000,
+        "Assistant",
+        `I totally understand, that’s super valid. Is there a direct number or extension ${who} can use to reach you?`,
+      ],
+      [15000, "Remote", "Use the main line and ask for extension two."],
+      [19000, "Assistant", "Extension two. Thanks for your help!"],
+    ];
+  } else if (scenario !== "conversation") {
+    script = [
+      [0, "Assistant", opening],
+      [
+        5000,
+        "Remote",
+        "I’m sorry, but I need to speak to the person you’re calling for directly.",
+      ],
+      [
+        9000,
+        "Assistant",
+        `I totally understand, that’s super valid. Would it work if I connected you with ${who} now?`,
+      ],
+      [15000, "Remote", "Yes, please."],
+    ];
+    if (t >= 16000) c.notice = "Simulated ringing · No phone connection";
+    if (scenario === "unavailable") {
+      script.push(
+        [
+          21000,
+          "Assistant",
+          `Sorry, I couldn’t get the call through. Would you mind calling ${who} at the number you have on file?`,
+        ],
+        [27000, "Remote", "Sure, we can call the number on file."],
+      );
+      if (t >= 21000) c.notice = "Simulated no answer · Offering a callback";
+    }
+  }
+  for (const [ms, role, text] of script)
+    if (ms <= t && !c.lines.some((l) => l.ms === ms)) {
+      c.lines.push({ ms, role, text });
+      if (role === "Remote") c.remoteTurns++;
+      else c.assistantTurns++;
+    }
+  c.levels = Array.from(
+    { length: Math.min(158, Math.floor(c.elapsed / 160) + 1) },
+    (_, i) => {
+      const pos = Math.max(0, c.elapsed - 25120) + i * 160 - 2400;
+      const last = script.filter((s) => s[0] <= pos).at(-1);
+      if (!last) return [0, 0];
+      const a = (pos - last[0]) / 1000;
+      const v =
+        100 *
+        Math.abs(Math.sin(a * 1.75)) ** 2 *
+        Math.max(0, 1 - a / 6.2) ** 0.5 *
+        (0.7 + 0.29 * Math.sin(a * 17));
+      return last[1] === "Remote" ? [0, v] : [v, 0];
+    },
+  );
+  if (scenario === "answered" && t >= 20000) {
+    c.transfer = true;
+    end("Simulated answer · Assistant stepped off");
+  } else if (scenario === "requiresCallerId" && t >= 23000) {
+    end("Simulated direct call required");
+  } else if (scenario === "unavailable" && t >= 31000) {
+    end("Simulated missed transfer · Callback requested");
+  } else if (
+    c.elapsed >= config.seconds * 1000 ||
+    c.estimate >= config.budget ||
+    t > 39000
+  )
+    end("Simulation complete");
+}
+function end(reason: string) {
+  if (call) {
+    call.phase = "ended";
+    call.reason = reason;
+    records = [call, ...records];
+  }
+}
+export function preview(name: string, a: Record<string, unknown>): unknown {
+  switch (name) {
+    case "setup_state":
+      return structuredClone(prefs);
+    case "save_setup":
+      prefs = structuredClone(a.prefs as Prefs);
+      return prefs;
+    case "credential_status":
+      return {
+        openai: "missing",
+        "sip-user": "missing",
+        "sip-password": "missing",
+      };
+    case "settings":
+      return config;
+    case "configure":
+      return (config = a.config as Config);
+    case "credentials":
+      return [false, false, false];
+    case "assistant_profile":
+      return structuredClone(profile);
+    case "profile_details":
+      return structuredClone(details);
+    case "save_profile": {
+      if (a.details) details = structuredClone(a.details as PrivateDetails);
+      profile = {
+        identity: a.identity as ProfileSummary["identity"],
+        revision: crypto.randomUUID(),
+        available: (Object.keys(fieldLabels) as DetailField[]).filter((f) =>
+          details[f].trim(),
+        ),
+      };
+      review = undefined;
+      return structuredClone(profile);
+    }
+    case "review": {
+      const draft = a.draft as Draft;
+      if (draft.live) break;
+      if (
+        !/^\+[1-9]\d{1,14}$/.test(draft.destination.replace(/[ ()-]/g, "")) ||
+        !draft.objective.trim()
+      )
+        throw Error("Enter a number with country code and an objective.");
+      const intro = introduction(profile.identity, draft.topic);
+      return (review = {
+        intro,
+        profile: { ...profile, available: [] },
+        draft,
+        config,
+        token: crypto.randomUUID(),
+        expires: Date.now() + 120000,
+        greeting: "Use the public introduction and a brief reason for calling.",
+        rules: "Simulator only. No external actions.",
+      });
+    }
+    case "authorize":
+      if (review && a.token === review.token && !a.autoHandoff) {
+        scenario = (a.scenario as Rehearsal) || "conversation";
+        const d = review.draft;
+        opening =
+          review.intro +
+          (d.topic.trim()
+            ? ""
+            : d.objective === initial().objective
+              ? " I’m calling to check on an oil change for Friday afternoon."
+              : " This is a simulated call.");
+        review = undefined;
+        call = {
+          id: crypto.randomUUID(),
+          live: false,
+          started: Date.now(),
+          phase: "dialing",
+          destination: d.destination,
+          voice: d.voice,
+          elapsed: 0,
+          connected: null,
+          estimate: 0,
+          usage: null,
+          finalized: false,
+          reason: "",
+          session: null,
+          recording: false,
+          saved: false,
+          transfer: false,
+          remoteTurns: 0,
+          assistantTurns: 0,
+          lines: [],
+          levels: [],
+          notice: "",
+          detailOptions: [],
+        };
+        return structuredClone(call);
+      }
+      break;
+    case "snapshot":
+      update();
+      return structuredClone(call);
+    case "history":
+      return records;
+    case "discard":
+      call = null;
+      return;
+    case "control":
+      if (call) {
+        if (a.kind === "hangup") end("Ended by operator");
+        if (a.kind === "transfer") end("Simulated transfer");
+        if (a.kind === "tone") call.notice = "Simulated keypad tone sent.";
+        if (a.kind === "instruct")
+          call.lines.push({
+            role: "Operator",
+            text: String(a.value),
+            ms: call.elapsed,
+          });
+      }
+      return;
+    case "approve_transcript":
+      if (call) {
+        call.saved = true;
+        saved.set(call.id, call.lines);
+      }
+      return;
+    case "transcript":
+      return saved.get(String(a.id));
+    case "remove":
+      records = records.filter((r) => r.id !== a.id);
+      saved.delete(String(a.id));
+      if (call?.id === a.id) call = null;
+      return;
+  }
+  throw Error(
+    "Live calls and credentials require the Switchboard desktop app.",
+  );
+}
