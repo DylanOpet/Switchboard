@@ -1,0 +1,147 @@
+import { memo, type ReactNode } from "react";
+import {
+  Message,
+  MessageContent,
+  MessageHeader,
+  MessageGroup,
+  MessageScroller,
+  MessageTyping,
+} from "@/components/agents/message";
+import { MessageStatus } from "@/components/motion/message-status";
+import {
+  MessageBubble,
+  MessageBubbleContent,
+} from "@/components/agents/message-bubble";
+import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
+import { time, type Line } from "./model";
+
+export function follows(previous: Line | undefined, next: Line | undefined) {
+  return (
+    !!previous &&
+    !!next &&
+    previous.role === next.role &&
+    next.role !== "Operator" &&
+    next.ms - previous.ms <= 10000
+  );
+}
+
+// A live snapshot replaces the whole lines array several times a second.
+// Give each row scalar props so only new or revised utterances animate.
+export const Utterance = memo(function Utterance({
+  role,
+  ms,
+  name,
+  id,
+  located,
+  continuation,
+  tail,
+  animate,
+  children,
+}: {
+  role: Line["role"];
+  ms: number;
+  name?: string;
+  id?: string;
+  located?: boolean;
+  continuation: boolean;
+  tail: boolean;
+  animate?: boolean;
+  children: ReactNode;
+}) {
+  const outgoing = role === "Assistant";
+  const speaker =
+    role === "Remote"
+      ? name || "Remote"
+      : role === "Operator"
+        ? "Your instruction"
+        : "Assistant";
+  return (
+    <Message
+      from={outgoing ? "user" : "assistant"}
+      aria-label={speaker}
+      animateIn={animate}
+      id={id}
+      data-continuation={continuation || undefined}
+      className={"message from-" + role + (located ? " located" : "")}
+      aria-current={located ? "true" : undefined}
+    >
+      <MessageContent className="gap-0">
+        <MessageHeader className="speaker">
+          <strong>{speaker}</strong>
+          <time>{time(ms)}</time>
+          {role === "Operator" && (
+            <MessageStatus
+              className="instruction-receipt"
+              status="delivered"
+              labels={{ delivered: "Instruction received" }}
+            />
+          )}
+        </MessageHeader>
+        <MessageBubble
+          variant={outgoing ? "solid" : "soft"}
+          animateIn={animate}
+        >
+          <MessageBubbleContent className="bubble max-w-full">
+            {role !== "Operator" && tail && (
+              <svg
+                className="bubble-tail"
+                aria-hidden="true"
+                viewBox="0 0 18 18"
+              >
+                <path d="M7 0C7 9 6 14 0 17.5Q9 18 14.5 13L18 5V0Z" />
+              </svg>
+            )}
+            {children}
+          </MessageBubbleContent>
+        </MessageBubble>
+      </MessageContent>
+    </Message>
+  );
+});
+
+// Keep the activity cue outside the log. It should never move a transcript
+// under the reader or get announced as something a participant said.
+export const TurnActivity = memo(function TurnActivity({
+  text,
+}: {
+  text?: string;
+}) {
+  return (
+    <div className="turn-activity" role="status">
+      {text && (
+        <>
+          <MessageTyping aria-hidden="true" />
+          <ThinkingShimmer>{text}</ThinkingShimmer>
+        </>
+      )}
+    </div>
+  );
+});
+
+export function Lines({ lines, scroll }: { lines: Line[]; scroll: boolean }) {
+  return (
+    <MessageScroller
+      className="live-thread"
+      viewportClassName="lines"
+      viewportProps={{ tabIndex: 0 }}
+      followOutput={scroll}
+      label="Call transcript"
+      labels={{ jumpToLatest: "Jump to latest speech" }}
+    >
+      <MessageGroup className="live-turns" spacing="default">
+        {lines.map((l, i) => (
+          <Utterance
+            key={i}
+            role={l.role}
+            ms={l.ms}
+            continuation={follows(lines[i - 1], l)}
+            tail={!follows(l, lines[i + 1])}
+            animate={i === lines.length - 1}
+          >
+            {l.text}
+          </Utterance>
+        ))}
+      </MessageGroup>
+    </MessageScroller>
+  );
+}

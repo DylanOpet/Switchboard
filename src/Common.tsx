@@ -1,7 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { Button } from "./Controls";
+import type { ReactNode } from "react";
+import { MorphingModal } from "@/components/motion/morphing-modal";
+import { Checkbox } from "@/components/motion/checkbox";
 import { X } from "lucide-react";
-import { type Line, time } from "./model";
+
+export function Wordmark() {
+  return (
+    <div className="wordmark">
+      <img src="/switchboard.svg" alt="" width="32" height="32" />
+      Switchboard
+    </div>
+  );
+}
 
 export function Dialog({
   heading,
@@ -18,47 +28,26 @@ export function Dialog({
   extra?: ReactNode;
   styleName?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const reduced = useReducedMotion();
-  // Close while the dialog is still attached so the browser restores focus
-  // to its launcher, including a keyboard-selected history entry.
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    node.showModal();
-    node
-      .querySelector<HTMLElement>(".dialog-head h2[tabindex]")
-      ?.focus({ preventScroll: true });
-    return () => node.close();
-  }, []);
   return (
-    <dialog
-      ref={ref}
+    <MorphingModal
+      onClose={close}
       className={styleName ?? (wide ? "wide" : "")}
-      aria-label={heading}
-      onCancel={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
+      ariaLabel={heading}
     >
-      <motion.section
-        initial={reduced ? false : { y: 6, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.14 }}
-      >
-        <div className="dialog-head flex items-center justify-between">
-          <h2 tabIndex={styleName ? -1 : undefined}>{heading}</h2>
-          {extra}
-          <button className="icon" aria-label="Close" onClick={close}>
-            <X />
-          </button>
-        </div>
-        {children}
-      </motion.section>
-    </dialog>
+      <div className="dialog-head flex items-center justify-between">
+        <h2
+          data-initial-focus={styleName ? "" : undefined}
+          tabIndex={styleName ? -1 : undefined}
+        >
+          {heading}
+        </h2>
+        {extra}
+        <Button className="icon" aria-label="Close" onClick={close}>
+          <X />
+        </Button>
+      </div>
+      {children}
+    </MorphingModal>
   );
 }
 export function Check({
@@ -71,37 +60,12 @@ export function Check({
   children: ReactNode;
 }) {
   return (
-    <label className="check">
-      <input
-        type="checkbox"
-        checked={value}
-        onChange={(e) => set(e.target.checked)}
-      />
-      <span>{children}</span>
-    </label>
-  );
-}
-export function Lines({
-  lines,
-  scroll = false,
-}: {
-  lines: Line[];
-  scroll?: boolean;
-}) {
-  const el = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (scroll && el.current) el.current.scrollTop = el.current.scrollHeight;
-  }, [lines.length, lines.at(-1)?.text, scroll]);
-  return (
-    <div className="lines" ref={el} role="log">
-      {lines.map((l, i) => (
-        <div className="line" key={i}>
-          <time>{time(l.ms)}</time>
-          <strong className={l.role}>{l.role}</strong>
-          <p>{l.text}</p>
-        </div>
-      ))}
-    </div>
+    <Checkbox
+      className="check"
+      checked={value}
+      onCheckedChange={set}
+      label={children}
+    />
   );
 }
 export function Pairs({ items }: { items: [string, ReactNode][] }) {

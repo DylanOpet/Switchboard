@@ -2,7 +2,9 @@
 import { chromium } from "playwright";
 import axe from "axe-core";
 import assert from "node:assert/strict";
+import { choose } from "./choice.mjs";
 import { createServer } from "vite";
+import { testWorkstation } from "./workstation.mjs";
 import { testProfileControls } from "./profile-controls.mjs";
 const server = await createServer({
   envDir: false,
@@ -131,7 +133,16 @@ try {
     .fill("Ask about parking.");
   assert.notEqual(await surface(btn("Send instruction")), inactiveSend);
   await btn("Send instruction").click();
-  await page.getByText("Ask about parking.").waitFor();
+  await page
+    .getByRole("log")
+    .getByText("Ask about parking.", { exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Assistant instruction" })
+      .inputValue(),
+    "",
+  );
   await btn("End call").click();
   await dialog.getByText("In memory only").waitFor();
   await dialog.getByRole("button", { name: "Save transcript" }).click();
@@ -187,7 +198,7 @@ try {
     const start = epoch + i * 40000;
     await page.clock.setFixedTime(new Date(start));
     await btn("Review simulation").click();
-    await dialog.getByLabel("Rehearsal").selectOption(scenario);
+    await choose(dialog, "Rehearsal", scenario);
     await btn("Start simulation").click();
     await btn("Call in progress").waitFor();
     await page.clock.setFixedTime(new Date(start + 13000));
@@ -243,6 +254,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
+  await testWorkstation(browser, "http://127.0.0.1:1421");
   await testProfileControls(
     browser,
     process.argv.includes("--inspect-profile"),

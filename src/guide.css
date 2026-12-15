@@ -22,9 +22,11 @@
 .toast-error {
   position: fixed;
   bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 20px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: min(580px, 94vw);
+  padding: 0 8px;
   background: #421f24;
   color: #ffc7cf;
   z-index: 4;
@@ -96,7 +98,7 @@ button.next-setup {
 .footer-safe,
 .step-buttons,
 .hero-actions,
-.stage-problem {
+.stage-problem [data-slot="alert-content"] {
   display: flex;
   align-items: center;
 }
@@ -221,14 +223,36 @@ button.link-button {
   font-weight: 550;
   gap: 8px;
 }
-.hero-actions button:first-child svg {
-  width: 16px;
+.guide .hero-actions .simulate-start {
+  padding: 0 20px 0 0;
+  cursor: pointer;
+  background: var(--action);
+  color: white;
+}
+.simulate-start .simulate-tile {
+  background: #e9f4ff;
+  color: var(--action);
+}
+.simulate-start .simulate-tile > span:last-child {
+  padding-inline: 4px;
+}
+.simulate-start .simulate-tile svg {
+  width: 11px;
+  height: 17px;
+}
+.simulate-start .simulate-text {
+  margin-inline: 58px 0;
+  font-size: 15px;
+  font-weight: 550;
+}
+.guide .hero-actions .simulate-start:hover:enabled {
+  background: var(--action-hover);
 }
 .hero-actions svg,
 .step-buttons svg {
   transition: transform 0.18s var(--ease);
 }
-.hero-actions button:enabled:hover svg,
+.hero-actions button.sb-button:enabled:hover svg,
 .step-buttons button:enabled:hover svg {
   transform: translateX(2px);
 }
@@ -348,8 +372,7 @@ button.link-button {
 }
 .aside-hint svg,
 .form-note svg,
-.personal-line > svg,
-.result svg {
+.personal-line > svg {
   width: 18px;
   height: 18px;
   flex: none;
@@ -394,12 +417,15 @@ button.link-button {
   gap: 14px;
   border-radius: 8px;
 }
-.stage-problem {
-  justify-content: center;
+.stage-problem [data-slot="alert-content"] {
   gap: 16px;
+  justify-content: space-between;
+}
+.stage-problem {
   font-size: 14px;
   background: #3a2223;
-  padding: 10px 24px;
+  border-radius: 0;
+  padding: 0 12px;
   color: #ffc6ce;
 }
 .stage-problem button {
@@ -408,61 +434,47 @@ button.link-button {
 .instructions {
   margin-top: 16px;
 }
-.instructions ol {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
+.guide-accordion {
+  margin-top: 14px;
 }
-.instructions li {
-  border-top: 1px solid var(--line);
-}
-.instructions li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-.instructions li > button {
-  display: flex;
-  padding: 12px 0;
-  gap: 10px;
-  width: 100%;
-  justify-content: flex-start;
-  height: auto;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  text-align: left;
-  white-space: normal;
-  line-height: 1.4;
-}
-.instructions li > button:hover:enabled {
+.guide-item {
   background: var(--soft);
 }
-.instructions li > button span {
+.guide-item .guide-trigger {
+  cursor: pointer;
+  min-height: 0;
+  padding: 12px 14px;
+  gap: 10px;
+  line-height: 1.4;
+}
+.guide-item .guide-trigger:hover:enabled {
+  background: var(--raised);
+}
+.guide-item .guide-index {
   font: 13px var(--mono);
   color: var(--muted);
   width: 18px;
-  flex: none;
+  height: 20px;
 }
-.instructions li > button[aria-expanded="true"] span {
+.guide-item .guide-trigger[aria-expanded="true"] .guide-index {
   color: var(--accent);
 }
-.instructions li > button svg {
-  margin-left: auto;
-  width: 16px;
-  color: #a5a7ae;
-  transition: transform 0.18s var(--ease);
+.guide-item .guide-title {
+  font-size: 14px;
+  color: var(--text);
+  white-space: normal;
 }
-.instructions li > button[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+.guide-item .guide-panel > div {
+  padding: 0 18px 14px 42px;
 }
-.instructions li > div {
-  padding: 0 8px 14px 28px;
-  color: #b8bbc2;
+.guide-item .guide-explanation {
   font-size: 14px;
   line-height: 1.58;
+  color: var(--secondary);
 }
-.instructions li b {
-  font-weight: 540;
-  color: #ededee;
+.guide-explanation b {
+  font-weight: 550;
+  color: var(--text);
 }
 .guide-link {
   display: inline-block;
@@ -522,14 +534,14 @@ button.link-button {
 .form-stack .profile-grid {
   gap: 16px;
 }
-.form-stack :is(label > input:not([type="checkbox"]), label > select),
-.guide-form label > input:not([type="checkbox"]) {
+.form-stack :is(.sb-field, .sb-choice),
+.guide-form label > .sb-field {
   margin-top: 6px;
-  font-size: 14px;
-  height: 40px;
 }
-.form-stack label > select {
-  padding-inline: 10px;
+.form-stack :is(.sb-field-box, .sb-choice-trigger),
+.guide-form .sb-field-box {
+  height: 40px;
+  font-size: 14px;
 }
 .pair-choices,
 .presets {
@@ -538,81 +550,79 @@ button.link-button {
   gap: 8px;
   margin: 8px 0 12px;
 }
-button.pick,
-button.pick:disabled {
+.pair-choices label.pick,
+.presets label.pick {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
+  min-width: 0;
+  position: relative;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  cursor: pointer;
   gap: 8px;
-  white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
-  height: auto;
   padding: 14px 16px;
   background: var(--field);
-  border-color: var(--edge);
-  border-radius: 9px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
   color: var(--text);
+  transition:
+    background-color 0.18s var(--ease),
+    border-color 0.18s var(--ease);
 }
-button.pick:hover:enabled {
+.pick:has(:disabled) {
+  cursor: default;
+}
+.pick:hover:has(:enabled) {
   background: var(--raised);
 }
-button.pick[aria-pressed="true"],
-button.pick[aria-pressed="true"]:enabled:hover {
+label.pick:has([aria-checked="true"]),
+label.pick:has([aria-checked="true"]):hover {
   border-color: var(--accent);
   background: var(--tint);
 }
-.pick > span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 18px;
-  font-size: 14px;
-  font-weight: 550;
-  line-height: 1.3;
+.pick:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-.pick i {
+.pick [role="radio"] {
   width: 16px;
   height: 16px;
-  border: 1px solid #636670;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  flex-shrink: 0;
+  margin-top: 1px;
+  border-width: 1px;
+  cursor: inherit;
+  border-color: var(--edge);
+  box-shadow: none;
+  outline: none;
 }
-.pick[aria-pressed="true"] i {
-  color: white;
-  background: var(--action);
-  border-color: transparent;
+.pick [aria-checked="true"] {
+  border: 2px solid var(--accent);
 }
-.pick i svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.6;
+.pick [aria-checked="true"] > span {
+  inset: 2px;
+  background: var(--accent);
 }
-button.pick:disabled {
-  color: #a5a6af;
+.pick > span {
+  gap: 6px;
 }
-.pick small {
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.5;
+.pick > span > span:first-child {
+  font: 550 14px/1.3 var(--sans);
+}
+.pick > span > span:last-child {
+  font: 400 13px/1.5 var(--sans);
   color: var(--secondary);
-}
-.pick:disabled small {
-  color: var(--muted);
 }
 .presets {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
 }
-.presets .pick {
+.presets label.pick {
   padding: 13px;
   gap: 6px;
 }
-.presets .pick small {
+.presets .pick > span > span:last-child {
   font: 12px/1.4 var(--mono);
   white-space: normal;
 }
@@ -678,7 +688,7 @@ button.pick:disabled {
 }
 .slot-row button svg,
 .personal-line button svg,
-.diagnostic-row svg {
+.diagnostic-row button svg {
   width: 15px;
   height: 15px;
 }
@@ -714,14 +724,6 @@ button.pick:disabled {
   align-items: flex-start;
   font-size: 13px;
   line-height: 1.5;
-}
-.turn {
-  animation: guide-spinner 0.85s linear infinite;
-}
-@keyframes guide-spinner {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .readiness {
   border-top: 1px solid var(--line);
@@ -799,7 +801,7 @@ fieldset.review-consent {
 .review-consent .check {
   padding: 2px 3px;
 }
-.review-consent .check input:focus-visible {
+.review-consent .check [role="checkbox"]:focus-visible {
   outline-offset: 0;
 }
 .review-consent .danger {
@@ -835,7 +837,21 @@ dialog:has(.preferences) > section {
   line-height: 1.54;
   font-size: 14px;
 }
+.settings-rail {
+  display: block;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.settings-tabs > [data-slot="sidebar-menu"] {
+  gap: 4px;
+}
 .settings-tabs {
+  position: relative;
+  height: 100%;
   display: flex;
   align-items: stretch;
   flex-direction: column;
@@ -846,6 +862,10 @@ dialog:has(.preferences) > section {
   overflow: auto;
 }
 .settings-tabs button {
+  cursor: pointer;
+  border-radius: var(--radius);
+  min-height: 0;
+  font-size: 14px;
   background: none;
   height: 36px;
   flex: none;
@@ -856,21 +876,34 @@ dialog:has(.preferences) > section {
   font-weight: 450;
   color: var(--secondary);
 }
+.settings-tabs button svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.settings-tabs button > span.absolute {
+  background: var(--hover);
+  border-radius: var(--radius);
+}
+.settings-tabs button:enabled:hover {
+  background: var(--raised);
+}
 .settings-tabs button[aria-current] {
   color: var(--text);
-  background: var(--hover);
+  background: none;
   font-weight: 500;
 }
 .settings-tabs button[aria-current] svg {
   color: var(--accent);
 }
 .settings-shortcuts {
+  padding: 0;
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.settings-shortcuts button svg:last-child {
+.settings-shortcuts button > span:last-child svg {
   margin-left: auto;
   width: 15px;
 }
@@ -917,7 +950,7 @@ dialog:has(.preferences) > section {
   gap: 8px;
   font-size: 13px;
 }
-.diagnostic-row p svg {
+.diagnostic-row p > svg {
   flex: none;
   margin-top: 2px;
 }
@@ -942,7 +975,11 @@ dialog {
     padding-bottom: 12px;
   }
   .guide-stage {
-    padding-block: 18px;
+    padding-block: 14px;
+  }
+  .guide-stage:has(.instructions) {
+    width: min(calc(100% - 56px), 1120px);
+    gap: 32px;
   }
   .guide-form,
   .guide-form .form-stack,
@@ -954,15 +991,15 @@ dialog {
   }
   .guide-form
     :is(
-      .form-stack input:not([type="checkbox"]),
-      label > input:not([type="checkbox"]),
-      label > select
+      .form-stack .sb-field-box,
+      label > .sb-field,
+      .field-name > .sb-choice-trigger
     ) {
     height: 36px;
     margin-top: 4px;
   }
   .stage-intro h1 {
-    margin-block: 10px 14px;
+    margin-block: 7px 10px;
     font-size: clamp(30px, 3.25vw, 40px);
   }
   .stage-intro > p {
@@ -982,18 +1019,22 @@ dialog {
     padding: 8px 0;
   }
   .instructions {
-    margin-top: 10px;
+    margin-top: 6px;
   }
-  .instructions ol {
-    margin-top: 8px;
+  .guide-accordion {
+    margin-top: 4px;
   }
-  .instructions li > button {
-    padding: 8px 0;
+  .guide-item .guide-trigger {
+    padding: 5px 12px;
+    min-height: 32px;
+    gap: 8px;
   }
-  .instructions li > div {
+  .guide-item .guide-panel > div {
+    padding: 0 12px 8px 38px;
+  }
+  .guide-item .guide-explanation {
     font-size: 13px;
-    line-height: 1.4;
-    padding-bottom: 10px;
+    line-height: 1.45;
   }
   .settings-body {
     padding: 16px 24px;
@@ -1028,7 +1069,7 @@ dialog {
   .presets .pick {
     padding: 10px;
   }
-  .presets .pick small {
+  .presets .pick > span > span:last-child {
     font-size: 11px;
   }
   .footer-safe {
@@ -1194,7 +1235,7 @@ dialog {
     align-items: center;
     justify-content: space-between;
   }
-  .presets .pick small {
+  .presets .pick > span > span:last-child {
     font-size: 13px;
   }
   .pair-choices {
@@ -1215,7 +1256,26 @@ dialog {
     display: flex;
     flex-direction: column;
   }
+  .settings-rail {
+    flex: none;
+    max-width: 100%;
+  }
+  .settings-tabs > [data-slot="sidebar-menu"] {
+    flex-direction: row;
+    width: max-content;
+    flex: none;
+  }
+  .settings-tabs > [data-slot="sidebar-menu"] li {
+    flex: none;
+  }
+  .settings-tabs button > span[aria-hidden="true"] {
+    display: none;
+  }
+  .settings-tabs button > span:last-child:has(svg) {
+    display: none;
+  }
   .settings-tabs {
+    height: auto;
     flex-direction: row;
     flex: none;
     padding: 8px 12px;
@@ -1243,7 +1303,7 @@ dialog {
   .step-no {
     font-size: 12px;
   }
-  .stage-problem {
+  .stage-problem [data-slot="alert-content"] {
     flex-direction: column;
     gap: 4px;
   }
@@ -1284,31 +1344,26 @@ dialog {
   gap: 12px;
   line-height: 1.5;
 }
-.tour-meter {
-  display: flex;
-  gap: 6px;
+.tour-stack {
+  position: relative;
+}
+.tour-meter ul {
+  gap: 8px;
 }
 .tour-meter button {
-  flex: 1;
-  min-width: 0;
-  height: 20px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   padding: 0;
-  border: 0;
-  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
 }
-.tour-meter i {
-  height: 3px;
-  width: 100%;
-  display: block;
-  background: #41444a;
-  border-radius: 2px;
-  transition: background-color 0.18s;
+.tour-meter button:not([aria-current]) {
+  background: var(--raised);
+  color: var(--secondary);
 }
-.tour-meter i.lit {
-  background: var(--accent);
-}
-.tour-meter button:hover:enabled i {
-  background: #f1f1f2;
+.tour-meter button:not([aria-current]):hover {
+  background: var(--hover);
 }
 .tour-scene h3 {
   font-weight: 580;
@@ -1317,17 +1372,21 @@ dialog {
 }
 .tour-route {
   margin-top: 7px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  color: #b8bdc5;
-  font-size: 13px;
 }
-.tour-route span {
+.tour-route ol {
+  color: var(--secondary);
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tour-route li {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.tour-route [aria-current] {
+  min-height: 0;
+  padding: 0;
 }
 .tour-route svg {
   width: 14px;
@@ -1377,7 +1436,7 @@ dialog {
   line-height: 1.58;
   color: #d2d4da;
 }
-.tour-scene > .guide-link {
+.tour-scene .guide-link {
   margin-top: 8px;
 }
 @media (max-width: 1060px) {
@@ -1401,15 +1460,6 @@ dialog {
   .settings-body label > textarea {
     min-height: 72px;
     height: 76px;
-  }
-  .instructions li > button {
-    padding: 7px 0;
-  }
-  .instructions ol {
-    margin-top: 4px;
-  }
-  .instructions li > div {
-    padding-bottom: 8px;
   }
   .step-buttons button {
     height: 40px;

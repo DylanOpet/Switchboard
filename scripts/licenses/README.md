@@ -4,6 +4,7 @@ The [generator](../notices.mjs) reads legal notices directly from installed pack
 
 | File | Source |
 | --- | --- |
+| `beui-MIT.txt` | [beUI license](https://github.com/starc007/ui-components/blob/main/LICENSE) for the [bundled components and theme](../../docs/beui.md) |
 | `webview2-rs-MIT.txt` | [webview2-rs workspace license](https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE) shared by the COM bindings, sys crate and macros |
 | `WebView2-LICENSE.txt`, `WebView2-NOTICE.txt` | [Microsoft.Web.WebView2 1.0.3800.47](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47), the SDK version matching the Windows loader in `webview2-com-sys` 0.39.1 |
 | `objc2-LICENSE.md` | [objc2 workspace licensing notes](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md). The bundled notices include the MIT grant for these crates. |

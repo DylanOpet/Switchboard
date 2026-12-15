@@ -1,3 +1,11 @@
+import { Button, Field, Choice, Disclosure, Problem } from "./Controls";
+import {
+  Alert,
+  AlertAction,
+  AlertContent,
+  AlertIcon,
+} from "@/components/motion/alert";
+import { ApprovalCard } from "@/components/agents/approval-card";
 import {
   Fragment,
   useState,
@@ -7,18 +15,22 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { Card } from "@/components/motion/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { CopyButton } from "@/components/motion/copy-button";
+import { MessageGroup } from "@/components/agents/message";
+import { AgentProgress } from "@/components/agents/loading-states/agent-progress";
+import { follows, Utterance } from "./Transcript";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
   Circle,
   CircleCheck,
   CircleAlert,
   ClipboardList,
-  Copy,
   CornerDownRight,
   Hash,
   Info,
@@ -119,22 +131,18 @@ function CopyValue({ text, label }: { text: string; label: string }) {
     }
   }, [status]);
   return (
-    <button
-      className="icon copy-fact"
-      aria-label={"Copy " + label}
-      title={status || "Copy " + label}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          set("Copied");
-        } catch {
-          set("Select text to copy");
-        }
-      }}
-    >
-      {status === "Copied" ? <Check /> : <Copy />}
+    <span className="fact-clipboard">
+      <CopyButton
+        value={text}
+        showLabel={false}
+        className="icon copy-fact"
+        labels={{ copy: "Copy " + label }}
+        title={status || "Copy " + label}
+        onCopy={() => set("Copied")}
+        onCopyError={() => set("Select text to copy")}
+      />
       {status && <span role="status">{status}</span>}
-    </button>
+    </span>
   );
 }
 function copyable(h: Highlight) {
@@ -157,7 +165,7 @@ function Stamp({
 }) {
   const at = time(lines[h.line].ms);
   return (
-    <button
+    <Button
       className="stamp"
       aria-current={current ? "true" : undefined}
       aria-controls={"utterance-" + h.line}
@@ -166,7 +174,7 @@ function Stamp({
     >
       <time>{at}</time>
       <ArrowUpRight aria-hidden="true" />
-    </button>
+    </Button>
   );
 }
 
@@ -195,7 +203,7 @@ function Facts({
   const good = /^applied|^confirmed|^completed|^booked\b/i.test(first.status);
   return (
     <div className="facts">
-      <div className={"key-fact " + first.kind}>
+      <Card className={"key-fact " + first.kind}>
         <div className="fact-symbol" aria-hidden="true">
           {day ? (
             <time>
@@ -251,7 +259,7 @@ function Facts({
             </div>
           )}
         </div>
-      </div>
+      </Card>
       {rest.map((item, i) => {
         const DetailIcon = glyph(item);
         const numbered = item.kind === "task" && tasks.length > 1;
@@ -303,15 +311,6 @@ function marked(text: string, phrase: string): ReactNode {
       <mark>{text.slice(offset, offset + phrase.length)}</mark>
       {text.slice(offset + phrase.length)}
     </>
-  );
-}
-function follows(previous: Line | undefined, next: Line | undefined) {
-  return (
-    previous &&
-    next &&
-    previous.role === next.role &&
-    next.role !== "Operator" &&
-    next.ms - previous.ms <= 10000
   );
 }
 function Thread({
@@ -402,7 +401,7 @@ function Thread({
         <h3>Transcript</h3>
         <div className={"thread-find" + (search ? " searching" : "")}>
           <Search />
-          <input
+          <Field
             ref={input}
             type="text"
             aria-label="Find in call"
@@ -411,9 +410,9 @@ function Thread({
             autoComplete="off"
             spellCheck="false"
             value={search}
-            onChange={(e) => {
+            onChange={(value) => {
               setHit(0);
-              setSearch(e.target.value);
+              setSearch(value);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -440,23 +439,23 @@ function Thread({
                   ? hit + 1 + " / " + matches.length
                   : "No matches"}
               </span>
-              <button
+              <Button
                 className="icon"
                 disabled={!matches.length}
                 aria-label="Previous match"
                 onClick={() => step(-1)}
               >
                 <ChevronUp />
-              </button>
-              <button
+              </Button>
+              <Button
                 className="icon"
                 disabled={!matches.length}
                 aria-label="Next match"
                 onClick={() => step(1)}
               >
                 <ChevronDown />
-              </button>
-              <button
+              </Button>
+              <Button
                 className="icon"
                 aria-label="Clear search"
                 onClick={() => {
@@ -466,12 +465,12 @@ function Thread({
                 }}
               >
                 <X />
-              </button>
+              </Button>
             </>
           )}
         </div>
       </div>
-      <div
+      <MessageGroup
         className="thread-list"
         ref={messages}
         role="region"
@@ -479,43 +478,23 @@ function Thread({
         aria-label="Conversation messages"
       >
         {lines.map((l, i) => (
-          <div
+          <Utterance
             key={i}
             id={"utterance-" + i}
-            data-continuation={follows(lines[i - 1], l) || undefined}
-            className={
-              "message from-" + l.role + (active === i ? " located" : "")
-            }
-            aria-current={active === i ? "true" : undefined}
+            role={l.role}
+            name={name}
+            ms={l.ms}
+            continuation={follows(lines[i - 1], l)}
+            tail={!follows(l, lines[i + 1])}
+            located={active === i}
           >
-            <div className="speaker">
-              <strong>
-                {l.role === "Remote"
-                  ? name || "Remote"
-                  : l.role === "Operator"
-                    ? "Your instruction"
-                    : "Assistant"}
-              </strong>
-              <time>{time(l.ms)}</time>
-            </div>
-            <div className="bubble">
-              {l.role !== "Operator" && !follows(l, lines[i + 1]) && (
-                <svg
-                  className="bubble-tail"
-                  aria-hidden="true"
-                  viewBox="0 0 18 18"
-                >
-                  <path d="M7 0C7 9 6 14 0 17.5Q9 18 14.5 13L18 5V0Z" />
-                </svg>
-              )}
-              {marked(
-                l.text,
-                search.trim() || (active === i ? selected?.quote || "" : ""),
-              )}
-            </div>
-          </div>
+            {marked(
+              l.text,
+              search.trim() || (active === i ? selected?.quote || "" : ""),
+            )}
+          </Utterance>
         ))}
-      </div>
+      </MessageGroup>
     </section>
   );
 }
@@ -594,7 +573,27 @@ export function Summary({
     select({ h, version: (choice?.version ?? 0) + 1 });
     openTab("thread");
   };
+  const approval = confirm === "delete" || confirm === "save" ? confirm : null;
+  const footer = useRef<HTMLDivElement>(null);
+  const lastApproval = useRef(approval);
+  useLayoutEffect(() => {
+    // An extra Enter press must never approve a save or delete a call.
+    const target = approval ? "reject" : lastApproval.current;
+    if (target && !pending) {
+      const root = footer.current;
+      const control =
+        root?.querySelector<HTMLButtonElement>(`[data-action="${target}"]`) ??
+        root?.querySelector<HTMLButtonElement>('[data-action="done"]');
+      control?.focus({ preventScroll: true });
+    }
+    lastApproval.current = approval;
+  }, [approval, pending]);
+  function cancelApproval() {
+    set("");
+    fail("");
+  }
   async function action(kind: string) {
+    if (pending) return;
     if (confirm !== kind) {
       set(kind);
       fail("");
@@ -631,9 +630,9 @@ export function Summary({
     </>
   );
   const setupButton = setup && (
-    <button className="summary-setup" onClick={setup} disabled={pending}>
+    <Button className="summary-setup" onClick={setup} disabled={pending}>
       Set up live calls <ArrowUpRight />
-    </button>
+    </Button>
   );
   const swap = previewExample && scenario && !row.live;
   return (
@@ -645,73 +644,73 @@ export function Summary({
       styleName={row.live ? "call-summary live-report" : "call-summary"}
       extra={
         <div className="summary-badge">
-          {badge}
-          {swap && (
-            <>
-              <ChevronDown />
-              <select
-                aria-label="Switch simulation example"
-                value={scenario}
-                disabled={pending || !!confirm}
-                onChange={async (e) => {
-                  const next = e.target.value as Scenario;
-                  wait(true);
-                  fail("");
-                  try {
-                    await previewExample(next);
-                  } catch (e) {
-                    fail(String(e));
-                  } finally {
-                    wait(false);
-                  }
-                }}
-              >
-                {scenarios.map((k) => (
-                  <option key={k} value={k}>
-                    {example(k)?.label}
-                  </option>
-                ))}
-              </select>
-            </>
+          {swap ? (
+            <Choice<Scenario>
+              className="summary-chooser"
+              label="Switch simulation example"
+              value={scenario}
+              compact={badge}
+              disabled={pending || !!confirm}
+              onChange={async (next) => {
+                wait(true);
+                fail("");
+                try {
+                  await previewExample(next);
+                } catch (e) {
+                  fail(String(e));
+                } finally {
+                  wait(false);
+                }
+              }}
+              options={scenarios.map((k) => ({
+                value: k,
+                label: example(k)?.label ?? title(k),
+              }))}
+            />
+          ) : (
+            badge
           )}
         </div>
       }
     >
       {lines.length > 0 && (
-        <div className="summary-tabs">
-          <button
-            aria-pressed={tab === "recap"}
-            onClick={() => openTab("recap")}
-          >
-            Highlights
-          </button>
-          <button
-            aria-pressed={tab === "thread"}
-            onClick={() => openTab("thread")}
-          >
-            Transcript
-          </button>
-        </div>
+        <Tabs<"recap" | "thread">
+          className="summary-tabs"
+          value={tab}
+          onValueChange={openTab}
+          variant="segment"
+        >
+          <TabsList aria-label="Call summary views" className="summary-rail">
+            <TabsTrigger value="recap">Highlights</TabsTrigger>
+            <TabsTrigger value="thread">Transcript</TabsTrigger>
+          </TabsList>
+        </Tabs>
       )}
       {uncertain && (
-        <div className="resolve-box" role="alert">
-          <p>
+        <Alert
+          className="resolve-box"
+          variant="warning"
+          role="alert"
+          contentClassName="resolve-row"
+        >
+          <AlertIcon />
+          <AlertContent>
             Check your carrier immediately. New live calls are blocked until
             this session is resolved.
-          </p>
-          <div>
+          </AlertContent>
+          <AlertAction>
             {row.session && (
-              <button disabled={pending} onClick={() => action("stop")}>
+              <Button disabled={pending} onClick={() => action("stop")}>
                 {confirm === "stop" ? "Confirm hang-up" : "Request hang-up"}
-              </button>
+              </Button>
             )}
-            <button disabled={pending} onClick={() => action("manual")}>
+            <Button disabled={pending} onClick={() => action("manual")}>
               {confirm === "manual"
                 ? "Confirm resolution"
                 : "I verified the call ended"}
-            </button>
-          </div>
-        </div>
+            </Button>
+          </AlertAction>
+        </Alert>
       )}
       <div
         className={
@@ -758,9 +757,10 @@ export function Summary({
           )}
           {transfer && <p className="warning">Transfer · {transfer}</p>}
           {state.state === "pending" && (
-            <p className="muted" role="status">
-              Preparing AI recap…
-            </p>
+            <AgentProgress
+              className="recap-progress"
+              label="Preparing AI recap…"
+            />
           )}
           {state.state === "unavailable" && (
             <p className="muted" role="status">
@@ -810,17 +810,7 @@ export function Summary({
                 <dd>{row.recording ? "Requested" : "Off"}</dd>
               </div>
             </dl>
-            <details
-              className="session-info"
-              onToggle={(e) => {
-                if (e.currentTarget.open)
-                  e.currentTarget.scrollIntoView({ block: "nearest" });
-              }}
-            >
-              <summary>
-                Session details
-                <ChevronDown />
-              </summary>
+            <Disclosure title="Session details" className="session-info" reveal>
               <Pairs
                 items={[
                   ["Session", title(row.voice) + " · GPT-Live 1.1"],
@@ -873,7 +863,7 @@ export function Summary({
                 ]}
               />
               {scenario && setupButton}
-            </details>
+            </Disclosure>
             {!scenario && setupButton}
           </div>
         </section>
@@ -890,57 +880,101 @@ export function Summary({
           />
         )}
       </div>
-      {(confirm === "delete" || confirm === "save" || error) && (
-        <div className="summary-confirm" role="alert">
-          {error ||
-            (confirm === "save"
-              ? native
-                ? "I have consent to save this transcript, including my instructions and any recap, on this device."
-                : "Keep the transcript in this browser preview? Reloading clears it."
-              : native
-                ? "Permanently delete this call, saved transcript, recap and local recordings?"
-                : "Delete this simulation and transcript from the preview?")}
-          <button
-            disabled={pending}
-            onClick={() => {
-              set("");
-              fail("");
+      {!approval && error && (
+        <Problem className="dialog-error" dismiss={cancelApproval}>
+          {error}
+        </Problem>
+      )}
+      {approval ? (
+        <div
+          className="summary-approval"
+          role="group"
+          aria-label={
+            approval === "save" ? "Transcript consent" : "Delete call"
+          }
+          ref={footer}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !pending) {
+              event.preventDefault();
+              cancelApproval();
+            }
+          }}
+        >
+          <ApprovalCard
+            className={approval}
+            title={
+              approval === "save" ? "Save transcript?" : "Delete this call?"
+            }
+            status={pending ? "submitting" : "pending"}
+            description={
+              approval === "save"
+                ? native
+                  ? "I have consent to save this transcript, including my instructions and any recap, on this device."
+                  : "Keep the transcript in this browser preview? Reloading clears it."
+                : native
+                  ? "Permanently delete this call, saved transcript, recap and local recordings?"
+                  : "Delete this simulation and transcript from the preview?"
+            }
+            approveLabel={
+              approval === "save" ? "Approve and save" : "Confirm deletion"
+            }
+            labels={{
+              reject: "Cancel",
+              inputRequired:
+                approval === "save"
+                  ? native
+                    ? "Local only"
+                    : "Preview"
+                  : "Permanent",
             }}
+            onApprove={() => action(approval)}
+            onReject={cancelApproval}
           >
-            Cancel
-          </button>
+            {error && <Problem>{error}</Problem>}
+          </ApprovalCard>
+        </div>
+      ) : (
+        <div className="actions" ref={footer}>
+          {!uncertain && (
+            <Button
+              disabled={pending}
+              className="danger delete-call"
+              data-action="delete"
+              onClick={() => action("delete")}
+            >
+              <Trash2 />
+              Delete
+            </Button>
+          )}
+          <span className="storage-label muted" role="status">
+            {row.saved
+              ? native
+                ? "Saved locally"
+                : "Saved until reload"
+              : lines.length
+                ? "In memory only"
+                : "Not stored"}
+          </span>
+          {save && !!lines.length && !row.saved && (
+            <Button
+              data-action="save"
+              disabled={pending}
+              onClick={() => action("save")}
+            >
+              <Save />
+              Save transcript
+            </Button>
+          )}
+          <Button
+            className="primary"
+            data-action="done"
+            disabled={pending}
+            onClick={close}
+          >
+            Done
+          </Button>
         </div>
       )}
-      <div className="actions">
-        {!uncertain && (
-          <button
-            disabled={pending}
-            className="danger delete-call"
-            onClick={() => action("delete")}
-          >
-            <Trash2 />
-            {confirm === "delete" ? "Confirm deletion" : "Delete"}
-          </button>
-        )}
-        <span className="storage-label muted" role="status">
-          {row.saved
-            ? native
-              ? "Saved locally"
-              : "Saved until reload"
-            : lines.length
-              ? "In memory only"
-              : "Not stored"}
-        </span>
-        {save && !!lines.length && !row.saved && (
-          <button disabled={pending} onClick={() => action("save")}>
-            <Save />
-            {confirm === "save" ? "Approve and save" : "Save transcript"}
-          </button>
-        )}
-        <button className="primary" disabled={pending} onClick={close}>
-          Done
-        </button>
-      </div>
     </Dialog>
   );
 }

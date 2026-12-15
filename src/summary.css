@@ -35,7 +35,7 @@ dialog.call-summary {
   outline: none;
   font-size: 20px;
 }
-.call-summary .dialog-head button {
+.call-summary .dialog-head button.icon {
   margin-left: auto;
 }
 .summary-badge {
@@ -52,29 +52,29 @@ dialog.call-summary {
   height: 16px;
   stroke-width: 1.65;
 }
-.summary-badge > svg + svg {
-  width: 14px;
-  height: 14px;
-}
-.summary-badge:has(select) {
-  padding: 6px 10px;
+.summary-chooser .sb-choice-trigger {
+  display: inline-flex;
   background: var(--raised);
-  border-radius: 8px;
+  color: var(--secondary);
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
 }
-.summary-badge select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  height: 100%;
-  width: 100%;
+.summary-chooser .sb-choice-trigger svg {
+  width: 16px;
+  height: 16px;
 }
-.summary-badge:has(select:enabled):hover {
+.summary-chooser .sb-choice-trigger:enabled:hover {
   background: var(--hover);
   color: white;
 }
-.summary-badge:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.summary-chooser .sb-options {
+  width: max-content;
+  min-width: 100%;
+  max-width: min(290px, 78vw);
 }
 .live-report .summary-badge svg {
   color: var(--caution);
@@ -149,6 +149,7 @@ dialog.call-summary {
   gap: var(--space);
 }
 .key-fact {
+  flex-direction: row;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -353,7 +354,11 @@ dialog.call-summary {
   width: 16px;
   height: 16px;
 }
-.copy-fact span {
+.fact-clipboard {
+  position: relative;
+  display: inline-flex;
+}
+.fact-clipboard > [role="status"] {
   position: absolute;
   top: 100%;
   font: 13px var(--sans);
@@ -392,7 +397,7 @@ dialog.call-summary {
   line-height: 1.28;
   letter-spacing: -0.015em;
 }
-.session-info summary {
+.session-info .disclosure {
   margin: 0;
   display: flex;
   align-items: center;
@@ -401,19 +406,8 @@ dialog.call-summary {
   font-size: 14px;
   color: var(--secondary);
 }
-.session-info summary:hover {
+.session-info .disclosure:hover {
   color: white;
-}
-.session-info summary::-webkit-details-marker {
-  display: none;
-}
-.session-info svg {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.16s var(--ease);
-}
-.session-info[open] summary svg {
-  transform: rotate(180deg);
 }
 .session-info dl > div {
   grid-template-columns: 40% minmax(0, 1fr);
@@ -477,6 +471,18 @@ dialog.call-summary {
   color: var(--muted);
   flex: none;
 }
+.thread-find .sb-field {
+  min-width: 0;
+  flex: 1;
+}
+.thread-find .sb-field-box {
+  display: flex;
+  align-items: center;
+  border: none;
+  height: 32px;
+  box-shadow: none;
+  background: none;
+}
 .thread-find input {
   font-size: 14px;
   min-width: 0;
@@ -521,6 +527,7 @@ dialog.call-summary {
 }
 .message {
   width: fit-content;
+  overflow-wrap: anywhere;
   max-width: 84%;
   flex: none;
   min-width: 0;
@@ -558,9 +565,17 @@ dialog.call-summary {
 .from-Assistant .speaker {
   justify-content: flex-end;
 }
+.from-Operator [data-slot="message-content"] {
+  align-items: center;
+}
 .from-Operator .speaker {
   justify-content: center;
   color: #d4c6ff;
+}
+.speaker .instruction-receipt {
+  align-self: center;
+  margin-left: -4px;
+  transform: scale(0.8);
 }
 .speaker strong {
   font-weight: 500;
@@ -574,7 +589,8 @@ dialog.call-summary {
 }
 .bubble {
   position: relative;
-  background: var(--body);
+  --muted: var(--body);
+  max-width: 100%;
   padding: 10px 16px;
   line-height: 1.38;
   font-size: 16px;
@@ -583,7 +599,12 @@ dialog.call-summary {
   border-radius: 19px;
   color: white;
 }
+/* Anchor the tail to the full bubble, outside beUI's padded text wrapper. */
+.bubble > div {
+  position: static;
+}
 .bubble-tail {
+  pointer-events: none;
   position: absolute;
   width: 18px;
   height: 18px;
@@ -637,30 +658,79 @@ dialog.call-summary {
   font-size: 13px;
   padding-right: 4px;
 }
-.summary-confirm,
+.summary-approval {
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  padding: 12px var(--gutter);
+  max-height: min(48dvh, 300px);
+  overflow: auto;
+}
+.summary-approval > [data-state] > div {
+  background: var(--bg);
+}
+.summary-approval h3 {
+  font-weight: 600;
+}
+.summary-approval p {
+  color: var(--secondary);
+}
+.summary-approval [data-slot="approval-actions"] {
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+  margin-top: 12px;
+}
+.summary-approval button {
+  cursor: pointer;
+  height: 34px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  padding: 0 14px;
+}
+.summary-approval [data-action="reject"] {
+  background: var(--raised);
+  color: var(--text);
+}
+.summary-approval [data-action="reject"]:hover {
+  background: var(--hover);
+}
+.summary-approval [data-action="approve"] {
+  background: var(--action);
+  color: white;
+}
+.summary-approval [data-action="approve"]:hover {
+  background: var(--action-hover);
+}
+.summary-approval .delete [data-action="approve"] {
+  background: #c6343d;
+}
+.summary-approval .delete [data-action="approve"]:hover {
+  background: #d63c46;
+}
 .resolve-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex: none;
+  border-radius: 0;
   padding: 12px var(--gutter);
   background: #302b22;
   color: var(--caution);
   font-size: 14px;
   line-height: 1.4;
   border-top: 1px solid var(--line);
-}
-.resolve-box {
-  flex-wrap: wrap;
   overflow: auto;
   max-height: 35dvh;
 }
-.resolve-box > div {
-  display: flex;
-  gap: 12px;
+.resolve-row {
+  align-items: center;
   flex-wrap: wrap;
+  gap: 8px 12px;
 }
-.call-summary .summary-confirm button,
+.resolve-row [data-slot="alert-content"] {
+  min-width: min(200px, 85%);
+}
+.resolve-row [data-slot="alert-action"] {
+  padding: 0;
+  gap: 8px;
+}
 .resolve-box button {
   font-size: 14px;
   height: 36px;
@@ -733,25 +803,35 @@ dialog.call-summary {
     --space: 12px;
   }
   .summary-tabs {
-    display: flex;
-    padding: 3px;
+    display: block;
+    flex: none;
     margin: 12px var(--gutter) 4px;
+  }
+  .summary-tabs .summary-rail {
+    width: 100%;
+    padding: 3px;
     gap: 4px;
     background: var(--field);
     border-radius: 10px;
   }
-  .summary-tabs button {
+  .summary-rail > * {
     flex: 1;
-    border: 0;
-    background: none;
-    height: 30px;
-    font-size: 14px;
-    color: var(--secondary);
-    border-radius: 7px;
   }
-  .summary-tabs [aria-pressed="true"] {
+  .summary-tabs [role="tab"] {
+    width: 100%;
+    height: 30px;
+    min-height: 30px;
+    color: var(--secondary);
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .summary-tabs [role="tab"][aria-selected="true"] {
     color: white;
+  }
+  .summary-rail [data-tabs-indicator],
+  .summary-rail [role="tab"] > [aria-hidden="true"] {
     background: var(--hover);
+    border-radius: 7px;
   }
   .summary-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -790,7 +870,7 @@ dialog.call-summary {
   .call-stats {
     padding-block: 10px;
   }
-  .session-info summary {
+  .session-info .disclosure {
     padding-top: 10px;
   }
 }
@@ -808,7 +888,7 @@ dialog.call-summary {
     font-size: 12px;
     gap: 4px;
   }
-  .summary-badge:has(select) {
+  .summary-chooser .sb-choice-trigger {
     padding: 6px 8px;
   }
   .thread-tools h3 {
@@ -840,11 +920,12 @@ dialog.call-summary {
     width: 100%;
     text-align: right;
   }
-  .summary-confirm {
+  .summary-approval {
+    padding: 8px;
+  }
+  .summary-approval button {
+    padding-inline: 10px;
     font-size: 13px;
-    max-height: 30dvh;
-    overflow: auto;
-    align-items: flex-start;
   }
   .resolve-box button {
     font-size: 13px;

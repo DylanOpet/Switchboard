@@ -1,6 +1,6 @@
 # Build and verify Switchboard
 
-[First call](getting-started.md) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md)
+[First call](getting-started.md) · [Contributing](../CONTRIBUTING.md) · [beUI components](beui.md) · [Security](../SECURITY.md)
 
 ## Verify a download
 
@@ -60,6 +60,7 @@ npm run build
 npm test
 npm run test:browser
 npm run test:setup
+npm run test:bundle
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked
@@ -68,6 +69,8 @@ npm run test:docs
 npm run test:privacy
 npm run privacy -- --history
 ```
+
+The bundle test uses the last `npm run build` output. It checks that a standalone browser cannot run the packaged desktop UI, then exercises the compiled assets with an in-memory simulator in Playwright. The desktop app contains no test bridge.
 
 The documentation check looks for missing images, broken internal links and outdated download names. Stage any new help files before running it. The setup test exercises keyboard focus and runs automated accessibility checks at desktop size. Inspect the other viewport sizes with `npm run test:setup -- --inspect`. The screenshots under `.qa/` use fictional values. The history check requires a full Git clone and scans the working tree, index, commits, and tags. Review visual media manually before publishing.
 

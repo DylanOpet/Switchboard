@@ -66,6 +66,13 @@ for (const key of frontend.sort()) {
   );
 }
 
+add(
+  "beUI React registry components and theme",
+  "MIT",
+  "https://github.com/starc007/ui-components",
+  [legalText("beui-MIT.txt")],
+);
+
 const packages = new Map();
 for (const target of [
   "x86_64-pc-windows-msvc",
@@ -204,7 +211,7 @@ console.log(
     frontend.length +
     " npm packages, " +
     packages.size +
-    " Cargo packages and the WebView2 loader (" +
+    " Cargo packages, beUI and the WebView2 loader (" +
     terms.size +
     " distinct notices).",
 );

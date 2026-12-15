@@ -1,4 +1,14 @@
+import {
+  AnimatedSidebar,
+  AnimatedSidebarFooter,
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuButton,
+  AnimatedSidebarMenuItem,
+  AnimatedSidebarProvider,
+} from "@/components/motion/animated-sidebar";
+import { Button, VoiceChoice, Problem } from "./Controls";
 import { useState } from "react";
+import { PromptEditor } from "@/components/agents/prompt-input";
 import {
   BookOpen,
   Cable,
@@ -8,13 +18,11 @@ import {
   ScanLine,
   ShieldCheck,
   UserRound,
-  CircleCheck,
 } from "lucide-react";
 import { Dialog } from "./Common";
 import {
   api,
   phone,
-  voices,
   introduction,
   type Config,
   type ProfileSummary,
@@ -23,6 +31,7 @@ import {
   Caller,
   CredentialGuidance,
   Credentials,
+  CheckStatus,
   GuideLink,
   Limits,
   Personal,
@@ -148,41 +157,54 @@ export function Settings({
         if (!pending) close();
       }}
     >
-      <div className="preferences">
-        <div
-          className="settings-tabs"
+      <AnimatedSidebarProvider
+        className="preferences"
+        open
+        openMobile={false}
+        style={{ "--sidebar-width": "100%" }}
+      >
+        <AnimatedSidebar
+          className="settings-rail"
+          panelClassName="settings-tabs"
+          collapsible="none"
+          ariaLabel="Preferences"
           role="navigation"
-          aria-label="Preferences"
         >
-          {tabs.map(([tab, Icon]) => (
-            <button
-              key={tab}
-              aria-current={section === tab ? "page" : undefined}
-              onClick={() => {
-                choose(tab);
-                fail("");
-              }}
-            >
-              <Icon />
-              {tab}
-            </button>
-          ))}
-          <div className="settings-shortcuts">
-            <button disabled={pending} onClick={() => followShortcut("setup")}>
-              <BookOpen />
-              Setup guide
-              <ChevronRight />
-            </button>
-            <button
+          <AnimatedSidebarMenu>
+            {tabs.map(([tab, Icon]) => (
+              <AnimatedSidebarMenuItem key={tab}>
+                <AnimatedSidebarMenuButton
+                  icon={<Icon />}
+                  isActive={section === tab}
+                  onSelect={() => {
+                    choose(tab);
+                    fail("");
+                  }}
+                >
+                  {tab}
+                </AnimatedSidebarMenuButton>
+              </AnimatedSidebarMenuItem>
+            ))}
+          </AnimatedSidebarMenu>
+          <AnimatedSidebarFooter className="settings-shortcuts">
+            <AnimatedSidebarMenuButton
               disabled={pending}
-              onClick={() => followShortcut("simulation")}
+              onSelect={() => followShortcut("setup")}
+              icon={<BookOpen />}
+              badge={<ChevronRight />}
             >
-              <Phone />
+              Setup guide
+            </AnimatedSidebarMenuButton>
+            <AnimatedSidebarMenuButton
+              disabled={pending}
+              onSelect={() => followShortcut("simulation")}
+              icon={<Phone />}
+              badge={<ChevronRight />}
+            >
               Simulate call
-              <ChevronRight />
-            </button>
-          </div>
-        </div>
+            </AnimatedSidebarMenuButton>
+          </AnimatedSidebarFooter>
+        </AnimatedSidebar>
         <div className="settings-body form-stack" key={section}>
           {section === "Connections" && (
             <>
@@ -216,19 +238,11 @@ export function Settings({
             <>
               <h3>Public introduction</h3>
               <p className="opening">{introduction(profile.identity)}</p>
-              <label>
-                Default voice
-                <select
-                  value={next.voice}
-                  onChange={(e) => defaults({ voice: e.target.value })}
-                >
-                  {voices.map((v) => (
-                    <option key={v} value={v.toLowerCase()}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <VoiceChoice
+                label="Default voice"
+                value={next.voice}
+                onChange={(voice) => defaults({ voice })}
+              />
               <p className="muted">
                 The introduction and a short reason can be heard by people, call
                 screeners and voicemail.
@@ -267,11 +281,12 @@ export function Settings({
               <div className="form-divider" />
               <label>
                 Allowed numbers
-                <textarea
+                <PromptEditor
+                  className="draft-editor"
                   rows={4}
                   placeholder="+1 415 555 0142"
                   value={numbers}
-                  onChange={(e) => update(e.target.value)}
+                  onValueChange={update}
                 />
               </label>
               <p className="muted">
@@ -301,23 +316,23 @@ export function Settings({
                           : "Telnyx · SIP Digest"}
                       </strong>
                       {ready ? (
-                        <button
+                        <Button
                           disabled={pending}
                           onClick={() => void connection.check(service)}
                         >
                           {connection.pending === service + "-check"
                             ? "Checking…"
                             : "Check now"}
-                        </button>
+                        </Button>
                       ) : (
-                        <button onClick={() => choose("Connections")}>
+                        <Button onClick={() => choose("Connections")}>
                           Connections
                           <ChevronRight />
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <p className={verified ? "safe" : "muted"}>
-                      {verified && <CircleCheck />}
+                      <CheckStatus connection={connection} service={service} />
                       {connection.checks[service]?.message ||
                         (ready
                           ? "Stored · Not yet checked"
@@ -340,28 +355,26 @@ export function Settings({
             </>
           )}
         </div>
-      </div>
-      {error && (
-        <div role="alert" className="dialog-error">
-          {error}
-        </div>
-      )}
+      </AnimatedSidebarProvider>
+      {error && <Problem className="dialog-error">{error}</Problem>}
       <div className="actions">
         <span className="settings-footnote">
           {section === "Connections"
             ? "Credential changes apply immediately."
             : "Defaults apply to new calls."}
         </span>
-        <button disabled={pending} onClick={close}>
+        <Button disabled={pending} onClick={close}>
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           className="primary"
           disabled={pending}
+          pending={pending}
+          pendingText="Saving…"
           onClick={() => void save()}
         >
           Save settings
-        </button>
+        </Button>
       </div>
       {shortcut && (
         <Dialog
@@ -379,13 +392,13 @@ export function Settings({
             </p>
           </div>
           <div className="actions">
-            <button onClick={() => askToSave(null)}>Keep editing</button>
-            <button onClick={() => openShortcut(shortcut)}>
+            <Button onClick={() => askToSave(null)}>Keep editing</Button>
+            <Button onClick={() => openShortcut(shortcut)}>
               Discard changes
-            </button>
-            <button className="primary" onClick={() => void save(shortcut)}>
+            </Button>
+            <Button className="primary" onClick={() => void save(shortcut)}>
               Save and open
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

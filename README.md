@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
 
 Open Switchboard and choose **Try a free simulation**. Watch the Assistant and Remote tracks as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
 
-**In the 0.5.0 test build**, try **Review simulation → Rehearsal → Example conversations**. Choose an appointment, billing credit, support case or general inquiry. Select a time in the summary to see the exact message behind it. Use the **Simulation** menu to compare the other examples instantly. The Windows download above is the published 0.4.0 release.
+**In the 0.5.0 test build**, choose **Settings → Simulate call** and open **Review simulation → Rehearsal**. Choose an appointment, billing credit, support case or general inquiry. Select a time in the summary to see the exact message behind it. Use the **Simulation** menu to compare the other examples instantly. The Windows download above is the published 0.4.0 release.
 
 To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
 

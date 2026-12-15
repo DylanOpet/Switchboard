@@ -35,11 +35,14 @@ A saved record or a successful identity check does not grant permission to acces
 
 | Control | Use it for |
 | --- | --- |
-| **Assistant instruction** | Give a short correction, such as “Ask for the total with tax.” Instructions can appear in the transcript. |
+| **Assistant instruction** | Give a short correction, such as “Ask for the total with tax.” Press **Enter** to send or **Shift+Enter** for a new line. Instructions can appear in the transcript. |
+| **Auto-scroll** | Turn this off to read an earlier exchange. Turn it back on to follow new messages. |
 | **Keypad** | Send individual touch tones to a phone menu. Avoid entering private codes or payment data. |
 | **Offer callback** | Ask the recipient to call the person on file. This cancels pending automatic handoff. It does not schedule another call or text anyone. |
 | **Transfer** | Review and confirm a different allowed destination. Additional phone charges can apply. |
 | **End call** | Request an immediate hang-up. Wait for the final status. If it is unclear, [check the carrier](troubleshooting.md#call-status-is-unknown). |
+
+The status above the conversation distinguishes dialing, ringing and pauses between speakers. A waiting indicator is a visual cue only. The two speaker tracks show activity reported by the call or simulator.
 
 ## Hand a call to yourself
 
@@ -72,5 +75,7 @@ The 0.5.0 test build puts the main result and follow-up steps next to the transc
 - Open **Session details** for elapsed time, usage, termination reason, audio status and cost estimates. **Recording requested** indicates the setting at dial time. Check the local tracks before relying on a recording.
 - By default, live highlights use local excerpts. For an additional paid summary, enable **Settings → Privacy → Automatically summarize live calls** before review. The review shows a notice when enabled. An AI recap can make mistakes. Check the linked quotes before acting. [See what gets sent and saved](privacy.md#optional-ai-recaps).
 - **Save transcript → Approve and save** stores the conversation, including operator instructions and any AI recap, on this computer. Leave it unsaved and start another call or quit to discard the dialogue and recap. Metadata and any separately approved recordings remain.
+
+In **History**, select a column header for **Started**, **Destination** or **Duration** to change the sort order. Press **Ctrl+F** or **Command+F** to find a call by number, date, time, status, duration or mode. Use the arrow keys to choose a match, **Page Down** or **Page Up** to change pages and **Enter** to open it. History search uses call details only. To search the conversation, open that call first.
 
 To try the examples offline, open **Review simulation → Rehearsal** and choose **Appointment availability**, **Billing credit**, **Technical support** or **General inquiry**. Let the script finish. The **Simulation** menu in a complete example opens the other scripted summaries immediately. Each selection creates a local simulation history entry. An interrupted example shows only the lines already heard.

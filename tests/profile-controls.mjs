@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { choose } from "./choice.mjs";
 
 // Use a browser-only Tauri stand-in. No native commands, keys, real numbers,
 // external requests or telephony are available to this test.
@@ -198,11 +199,11 @@ export async function testProfileControls(browser, capture = false) {
   await button("Details").click();
   const send = button("Send selected detail");
   assert.ok(await send.isDisabled());
-  await page.getByLabel("Verification detail").selectOption("birthDate");
+  await choose(page, "Verification detail", "birthDate");
   await page.keyboard.press("Escape");
   await button("Details").click();
   assert.ok(await send.isDisabled());
-  await page.getByLabel("Verification detail").selectOption("phone");
+  await choose(page, "Verification detail", "phone");
   await page.setViewportSize({ width: 920, height: 650 });
   if (capture) {
     await page.waitForTimeout(230);
@@ -230,7 +231,9 @@ export async function testProfileControls(browser, capture = false) {
   await mine.click();
   await button("Confirm transfer").waitFor();
   assert.equal(
-    await page.getByLabel("Transfer destination").inputValue(),
+    await page
+      .getByRole("button", { name: /Transfer destination, My phone/ })
+      .getAttribute("value"),
     "me",
   );
   await page.keyboard.press("Escape");

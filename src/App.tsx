@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
+import { Loader } from "@/components/motion/loader";
+import { Button, Problem } from "./Controls";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import {
   Monitor as ConsoleIcon,
   History as HistoryIcon,
   Settings as Gear,
   UserRound,
-  X,
 } from "lucide-react";
 import {
   api,
@@ -23,7 +25,7 @@ import {
   type Row,
   type Line,
 } from "./model";
-import { Guide, Wordmark } from "./Guide";
+import { Wordmark } from "./Common";
 import {
   allowedConfig,
   firstRun,
@@ -39,7 +41,15 @@ import { Monitor } from "./Monitor";
 import { Settings } from "./Settings";
 import { Profile } from "./Profile";
 import { scenarioDraft, scenarioFor, type Scenario } from "./recap";
-import { Summary, History } from "./History";
+import { Summary } from "./CallSummary";
+
+// Keep the active call console and its safety controls in the entry bundle.
+const Guide = lazy(() =>
+  import("./Guide").then(({ Guide }) => ({ default: Guide })),
+);
+const History = lazy(() =>
+  import("./History").then(({ History }) => ({ default: History })),
+);
 
 export default function App() {
   const [prefs, setPrefs] = useState<Prefs>(firstRun);
@@ -62,6 +72,12 @@ export default function App() {
     [ready, setReady] = useState(false);
   const inFlight = useRef(false);
   const active = busy(call);
+  useEffect(() => {
+    // The monitor moves above the composer in a one-column window.
+    if (active && window.matchMedia("(max-width: 880px)").matches) {
+      window.scrollTo(0, 0);
+    }
+  }, [active]);
   async function attempt(run: () => Promise<void>) {
     fail("");
     try {
@@ -327,17 +343,27 @@ export default function App() {
     return (
       <div className="startup">
         <Wordmark />
+        {!error && (
+          <Loader variant="bars" size={20} label="Opening Switchboard" />
+        )}
         {error && (
           <>
-            <p role="alert">{error}</p>
-            <button onClick={load}>Try again</button>
+            <Problem>{error}</Problem>
+            <Button onClick={load}>Try again</Button>
           </>
         )}
       </div>
     );
   if (guide && !active)
     return (
-      <>
+      <Suspense
+        fallback={
+          <div className="startup">
+            <Wordmark />
+            <Loader label="Opening setup" variant="bars" size={20} />
+          </div>
+        }
+      >
         <Guide
           prefs={prefs}
           start={guide}
@@ -352,19 +378,12 @@ export default function App() {
           demo={runDemo}
         />
         {error && (
-          <div role="alert" className="toast-error">
+          <Problem className="toast-error" dismiss={() => fail("")}>
             {error}
-            <button
-              aria-label="Dismiss"
-              className="icon"
-              onClick={() => fail("")}
-            >
-              <X />
-            </button>
-          </div>
+          </Problem>
         )}
         {profileDialog}
-      </>
+      </Suspense>
     );
   return (
     <div className="shell">
@@ -373,29 +392,35 @@ export default function App() {
           <Wordmark />
         </div>
         <nav aria-label="Workspace">
-          <button
-            className={!history ? "selected" : ""}
-            aria-current={!history ? "page" : undefined}
-            onClick={() => showHistory(false)}
+          <SharedLayoutBg
+            inset={0}
+            className="workspace-tabs flex-row"
+            pillClassName="nav-hover"
           >
-            <ConsoleIcon />
-            Console
-          </button>
-          <button
-            disabled={blocked}
-            className={history ? "selected" : ""}
-            aria-current={history ? "page" : undefined}
-            onClick={() => showHistory(true)}
-          >
-            <HistoryIcon />
-            History
-          </button>
-          <button disabled={blocked} onClick={edit}>
-            <UserRound />
-            Profile
-          </button>
+            <Button
+              className={!history ? "selected" : ""}
+              aria-current={!history ? "page" : undefined}
+              onClick={() => showHistory(false)}
+            >
+              <ConsoleIcon />
+              Console
+            </Button>
+            <Button
+              disabled={blocked}
+              className={history ? "selected" : ""}
+              aria-current={history ? "page" : undefined}
+              onClick={() => showHistory(true)}
+            >
+              <HistoryIcon />
+              History
+            </Button>
+            <Button disabled={blocked} onClick={edit}>
+              <UserRound />
+              Profile
+            </Button>
+          </SharedLayoutBg>
         </nav>
-        <button
+        <Button
           className="prefs"
           aria-label="Settings"
           disabled={blocked}
@@ -406,28 +431,29 @@ export default function App() {
         >
           <Gear />
           <span>Settings</span>
-        </button>
+        </Button>
       </header>
       {error && !review && (
-        <div className="error" role="alert">
+        <Problem className="error" dismiss={() => fail("")}>
           {error}
-          <button
-            className="icon"
-            aria-label="Dismiss"
-            onClick={() => fail("")}
-          >
-            <X />
-          </button>
-        </div>
+        </Problem>
       )}
       {history ? (
-        <History
-          version={version}
-          open={open}
-          currentId={call?.lines.length ? call.id : undefined}
-        />
+        <Suspense
+          fallback={
+            <div className="history-loading">
+              <Loader variant="bars" label="Opening history" size={22} />
+            </div>
+          }
+        >
+          <History
+            version={version}
+            open={open}
+            currentId={call?.lines.length ? call.id : undefined}
+          />
+        </Suspense>
       ) : (
-        <div className="workspace">
+        <div className="workspace" data-active={active || undefined}>
           <Composer
             identity={profile.identity}
             draft={draft}

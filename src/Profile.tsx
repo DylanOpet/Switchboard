@@ -1,3 +1,4 @@
+import { Button, Field, Problem } from "./Controls";
 import { useState } from "react";
 import { LockKeyhole, Mic2, Eye, EyeOff } from "lucide-react";
 import { Dialog } from "./Common";
@@ -94,7 +95,7 @@ export function Profile({
               <LockKeyhole />
               Private details
             </h3>
-            <button
+            <Button
               className="compact"
               disabled={pending}
               onClick={() => (details ? hide(!hidden) : run(false))}
@@ -107,7 +108,7 @@ export function Profile({
                   : available.length
                     ? "Edit private details"
                     : "Add private details"}
-            </button>
+            </Button>
           </div>
           {hidden ? (
             <p
@@ -129,7 +130,7 @@ export function Profile({
                 {fields.map((f) => (
                   <label key={f} className={f === "address" ? "span-all" : ""}>
                     {fieldLabels[f]}
-                    <input
+                    <Field
                       autoComplete="off"
                       spellCheck={false}
                       autoCapitalize="off"
@@ -139,8 +140,8 @@ export function Profile({
                       placeholder={hints[f]}
                       maxLength={limits[f]}
                       value={details[f]}
-                      onChange={(e) =>
-                        setDetails({ ...details, [f]: e.target.value })
+                      onChange={(value) =>
+                        setDetails({ ...details, [f]: value })
                       }
                     />
                   </label>
@@ -160,22 +161,20 @@ export function Profile({
           </p>
         </section>
       </div>
-      {error && (
-        <p role="alert" className="dialog-error">
-          {error}
-        </p>
-      )}
+      {error && <Problem className="dialog-error">{error}</Problem>}
       <div className="actions">
-        <button disabled={pending} onClick={close}>
+        <Button disabled={pending} onClick={close}>
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           className="primary"
           disabled={pending || !identity.assistant.trim()}
+          pending={pending}
+          pendingText="Saving…"
           onClick={() => run(true)}
         >
           Save profile
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

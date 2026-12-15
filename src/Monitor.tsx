@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Button, Field, Choice } from "./Controls";
+import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
-  ArrowUp,
   Square,
   ArrowRightLeft,
   PhoneOff,
@@ -23,7 +23,19 @@ import {
   type Call,
   type Draft,
 } from "./model";
-import { Lines } from "./Common";
+import { Lines, TurnActivity } from "./Transcript";
+import { PromptInput } from "@/components/agents/prompt-input";
+import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
+import { VoiceOrb } from "@/components/agents/voice-orb";
+import {
+  DynamicIsland,
+  DynamicIslandView,
+} from "@/components/motion/dynamic-island";
+import { ExpandableActionBar } from "@/components/motion/expandable-action-bar";
+import { DigitSwap } from "@/components/motion/digit-swap";
+import { Switch } from "@/components/motion/switch";
+import { Tooltip } from "@/components/motion/tooltip";
+import { useDismiss } from "@/lib/hooks/use-dismiss";
 
 // The desktop and simulator both emit up to 158 samples, 160 ms apart.
 const sampleMs = 160;
@@ -138,20 +150,27 @@ function Tools({
         ? "Share a detail"
         : "Transfer call";
   const container = useRef<HTMLDivElement>(null);
+  function closePanel() {
+    container.current
+      ?.querySelector<HTMLButtonElement>('.tool-bar [aria-expanded="true"]')
+      ?.focus({ preventScroll: true });
+    set("");
+  }
+  // Keep End call available on the first click, including while a menu is up.
+  useDismiss(
+    !!open,
+    (reason) => {
+      if (reason === "escape") closePanel();
+      else set("");
+    },
+    container,
+  );
   useEffect(() => {
-    function out(e: MouseEvent) {
-      if (!container.current?.contains(e.target as Node)) set("");
-    }
-    function esc(e: KeyboardEvent) {
-      if (e.key === "Escape") set("");
-    }
-    document.addEventListener("pointerdown", out);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", out);
-      document.removeEventListener("keydown", esc);
-    };
-  }, []);
+    if (open)
+      container.current
+        ?.querySelector<HTMLButtonElement>(".popup button.icon")
+        ?.focus({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
     if (
       !on ||
@@ -163,50 +182,58 @@ function Tools({
   return (
     <>
       <div className="tools flex items-center gap-3" ref={container}>
-        <button
-          disabled={!on}
-          aria-expanded={open === "keys"}
-          onClick={() => set(open === "keys" ? "" : "keys")}
-        >
-          <Grip />
-          Keypad
-        </button>
-        <button
-          disabled={!on || !canTransfer}
-          aria-expanded={open === "transfer"}
-          onClick={() => {
-            set(open === "transfer" ? "" : "transfer");
-            check(false);
-            choose(call?.live ? "" : "+14155550188");
+        <ExpandableActionBar
+          className="tool-bar"
+          classNames={{
+            track: "tool-controls",
+            item: "tool-action",
+            label: "tool-label",
+            icon: "tool-symbol",
           }}
-        >
-          <ArrowRightLeft />
-          Transfer
-        </button>
-        {canShare && (
-          <button
-            disabled={!on || sharing}
-            aria-expanded={open === "detail"}
-            onClick={() => {
-              set(open === "detail" ? "" : "detail");
-              choose("");
-              check(false);
-            }}
-          >
-            <LockKeyhole />
-            Details
-          </button>
-        )}
-        <button
+          size="sm"
+          expanded
+          activeId={open}
+          items={[
+            { id: "keys", label: "Keypad", icon: <Grip />, disabled: !on },
+            {
+              id: "transfer",
+              label: "Transfer",
+              icon: <ArrowRightLeft />,
+              disabled: !on || !canTransfer,
+            },
+            ...(canShare
+              ? [
+                  {
+                    id: "detail",
+                    label: "Details",
+                    icon: <LockKeyhole />,
+                    disabled: !on || sharing,
+                  },
+                ]
+              : []),
+          ].map((item) => ({
+            ...item,
+            expanded: open === item.id,
+            controls: open === item.id ? "call-tool-panel" : undefined,
+          }))}
+          onAction={({ id }) => {
+            set(open === id ? "" : id);
+            check(false);
+            choose(id === "transfer" && !call?.live ? "+14155550188" : "");
+          }}
+        />
+        <Button
           className="end ml-auto"
           disabled={!busy(call) || call?.phase === "ending"}
           onClick={() => send("hangup")}
         >
           <PhoneOff />
           {call?.phase === "ending" ? "Ending…" : "End call"}
-        </button>
+        </Button>
         {open && (
           <motion.div
+            id="call-tool-panel"
+            key={open}
             className="popup"
             initial={{ opacity: 0, y: -5 }}
             animate={{ opacity: 1, y: 0 }}
@@ -215,42 +242,38 @@ function Tools({
           >
             <div className="flex items-center justify-between">
               <h3>{heading}</h3>
-              <button
-                className="icon"
-                aria-label="Close"
-                onClick={() => set("")}
-              >
+              <Button className="icon" aria-label="Close" onClick={closePanel}>
                 <X />
-              </button>
+              </Button>
             </div>
             {open === "keys" ? (
               <div className="keys">
                 {"123456789*0#".split("").map((k) => (
-                  <button key={k} onClick={() => send("tone", k)}>
+                  <Button key={k} onClick={() => send("tone", k)}>
                     {k}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : open === "detail" ? (
               <div className="transfer">
-                <select
-                  aria-label="Verification detail"
+                <Choice
+                  label="Verification detail"
                   value={target}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  <option value="">Choose a saved detail</option>
-                  {call?.detailOptions.map((f) => (
-                    <option key={f} value={f}>
-                      {fieldLabels[f]}
-                    </option>
-                  ))}
-                </select>
+                  onChange={choose}
+                  options={[
+                    { value: "", label: "Choose a saved detail" },
+                    ...(call?.detailOptions ?? []).map((f) => ({
+                      value: f,
+                      label: fieldLabels[f],
+                    })),
+                  ]}
+                />
                 <p>
                   Only send this if the intended person asked for it. OpenAI
                   receives the value for the rest of this call. If spoken, it
                   can appear in the transcript.
                 </p>
-                <button
+                <Button
                   className="primary w-full"
                   disabled={!target || !on || !canShare || sharing}
                   onClick={async () => {
@@ -260,39 +283,39 @@ function Tools({
                   }}
                 >
                   Send selected detail
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="transfer">
                 {call?.live ? (
-                  <select
-                    aria-label="Transfer destination"
+                  <Choice
+                    label="Transfer destination"
                     value={target}
-                    onChange={(e) => {
-                      choose(e.target.value);
+                    onChange={(next) => {
+                      choose(next);
                       check(false);
                     }}
-                  >
-                    <option value="">Choose allowed number</option>
-                    {handoff?.suffix && (
-                      <option value="me">
-                        My phone · •••• {handoff.suffix}
-                      </option>
-                    )}
-                    {settings
-                      .filter((n) => n !== call.destination)
-                      .map((n) => (
-                        <option key={n} value={n}>
-                          {phone(n)}
-                        </option>
-                      ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Choose allowed number" },
+                      ...(handoff?.suffix
+                        ? [
+                            {
+                              value: "me",
+                              label: "My phone · •••• " + handoff.suffix,
+                            },
+                          ]
+                        : []),
+                      ...settings
+                        .filter((n) => n !== call.destination)
+                        .map((n) => ({ value: n, label: phone(n) })),
+                    ]}
+                  />
                 ) : (
-                  <input
+                  <Field
                     value={target}
                     aria-label="Transfer destination"
-                    onChange={(e) => {
-                      choose(e.target.value);
+                    onChange={(next) => {
+                      choose(next);
                       check(false);
                     }}
                   />
@@ -302,7 +325,7 @@ function Tools({
                     ? "The carrier controls completion and billing. Local limits cannot stop a transferred call. Local recording stops when the transfer starts."
                     : "This transfer is simulated."}
                 </p>
-                <button
+                <Button
                   className="primary w-full"
                   disabled={!target || !canTransfer || !on || sharing}
                   onClick={async () => {
@@ -321,7 +344,7 @@ function Tools({
                   }}
                 >
                   {verify ? "Confirm transfer" : "Review transfer"}
-                </button>
+                </Button>
               </div>
             )}
           </motion.div>
@@ -334,7 +357,7 @@ function Tools({
               (handoff.automatic ? "Auto handoff on" : "Direct verification")}
           </span>
           {canTransfer && handoff.suffix && (
-            <button
+            <Button
               onClick={() => {
                 choose("me");
                 check(true);
@@ -344,24 +367,112 @@ function Tools({
             >
               <PhoneForwarded />
               Transfer to me · {handoff.suffix}
-            </button>
+            </Button>
           )}
-          <button
-            disabled={stage === "sending" || sharing}
-            title="Ask them to call the personal number on file. This also turns off automatic handoff."
-            onClick={async () => {
-              share(true);
-              await send("callback");
-              share(false);
-            }}
+          <Tooltip
+            content="Ask them to call the personal number on file. This also turns off automatic handoff."
+            side="bottom"
           >
-            Offer callback
-          </button>
+            <Button
+              disabled={stage === "sending" || sharing}
+              onClick={async () => {
+                share(true);
+                await send("callback");
+                share(false);
+              }}
+            >
+              Offer callback
+            </Button>
+          </Tooltip>
         </div>
       )}
     </>
   );
 }
+
+const Waiting = memo(function Waiting({
+  call,
+  live,
+}: {
+  call: Call | null;
+  live: boolean;
+}) {
+  const [orbError, setOrbError] = useState(false);
+  const active = busy(call);
+  const message =
+    call?.phase === "dialing"
+      ? "Dialing…"
+      : call?.phase === "ringing"
+        ? "Waiting for an answer…"
+        : call?.phase === "ending"
+          ? "Ending call…"
+          : "Waiting for speech…";
+  return (
+    <div className="empty empty-transcript flex-1">
+      {!orbError && (!call || active) ? (
+        <VoiceOrb
+          className="call-orb"
+          active={active}
+          activity={(call?.levels.at(-1)?.[0] ?? 0) / 100}
+          colors={["#3989db", "#acecff", "#126a5a"]}
+          speed={0.72}
+          onError={() => setOrbError(true)}
+        />
+      ) : (
+        <MessagesSquare size={30} />
+      )}
+      <h3>
+        {active ? (
+          <ThinkingShimmer>{message}</ThinkingShimmer>
+        ) : call ? (
+          "No speech captured"
+        ) : (
+          "Waiting for a call"
+        )}
+      </h3>
+      <p>
+        {call && !active
+          ? "Review the session details in the call summary."
+          : live
+            ? "Live dialogue appears here after pickup."
+            : "Your simulation will appear here. No calls are placed."}
+      </p>
+    </div>
+  );
+});
+
+// Speech bins are observations, not model state. Avoid suggesting that the
+// assistant is thinking or that a transfer succeeded without an event.
+function waitingFor(call: Call) {
+  if (call.phase !== "connected" || call.transfer || !call.lines.length) return;
+  if (call.handoff?.stage === "checking") return "Checking their reply…";
+  if (call.handoff?.stage === "sending") return "Requesting transfer…";
+  if (call.handoff?.stage === "submitted" || call.handoff?.stage === "unknown")
+    return;
+  const recent = call.levels.slice(-4);
+  if (
+    recent.length !== 4 ||
+    recent.some(([assistant, remote]) => assistant > 1 || remote > 1)
+  )
+    return;
+  const last = call.lines.at(-1)?.role;
+  return last === "Operator"
+    ? "Waiting for speech…"
+    : last === "Remote"
+      ? "Waiting for the assistant…"
+      : "Waiting for a reply…";
+}
+
+const phases = [
+  "ready",
+  "dialing",
+  "ringing",
+  "connected",
+  "ending",
+  "ended",
+  "failed",
+  "uncertain",
+];
 
 export function Monitor({
   call,
@@ -382,9 +493,10 @@ export function Monitor({
     [text, write] = useState("");
   const on = call?.phase === "connected",
     done = call && !busy(call);
-  const status = call ? title(call.phase) : "Ready";
+  const phase = call?.phase ?? "ready";
   const label = call?.destination || draft.destination;
-  const ref = useRef<HTMLInputElement>(null);
+  const sending = useRef(false);
+  const [pending, setPending] = useState(false);
   useEffect(() => {
     write("");
     setAuto(true);
@@ -392,18 +504,22 @@ export function Monitor({
   return (
     <main>
       <div className="readout flex items-center">
-        <motion.strong
-          key={status}
-          initial={{ opacity: 0.55 }}
-          animate={{ opacity: 1 }}
-          className={"phase " + (call?.phase ?? "")}
-          role="status"
-        >
-          <i />
-          {status}
-        </motion.strong>
+        <DynamicIsland view={phase} className={"phase " + phase}>
+          {phases.map((state) => (
+            <DynamicIslandView className="phase-label" key={state} id={state}>
+              <i aria-hidden="true" />
+              <span>{title(state)}</span>
+            </DynamicIslandView>
+          ))}
+        </DynamicIsland>
         <span className="dest">{phone(label) || "No destination"}</span>
-        <time className="ml-auto">{time(call?.elapsed ?? 0)}</time>
+        <time className="ml-auto">
+          <DigitSwap
+            value={time(call?.elapsed ?? 0)}
+            duration={0.24}
+            stagger={0}
+          />
+        </time>
         <span className={"estimate" + (draft.live ? "" : " demo-label")}>
           {draft.live
             ? money(call?.estimate ?? 0) + " est."
@@ -413,18 +529,18 @@ export function Monitor({
       <Scope call={call} />
       {done ? (
         <div className="tools flex gap-3 items-center">
-          <button onClick={summary}>
+          <Button onClick={summary}>
             <FileText />
             Call summary
-          </button>
-          <button
+          </Button>
+          <Button
             className="ml-auto"
             onClick={save}
             disabled={call.saved || !call.lines.length}
           >
             <Save />
             {call.saved ? "Transcript saved" : "Save transcript"}
-          </button>
+          </Button>
         </div>
       ) : (
         <Tools call={call} send={send} settings={allowlist} />
@@ -439,12 +555,12 @@ export function Monitor({
           }
         >
           {call?.capturing && busy(call) && (
-            <button
+            <Button
               className="stop-recording danger"
               onClick={() => send("stopRecording")}
             >
               <Square fill="currentColor" /> Stop recording
-            </button>
+            </Button>
           )}
           {done
             ? call.reason +
@@ -455,65 +571,45 @@ export function Monitor({
       )}
       <div className="transcript-head flex justify-between items-center">
         <h2>Transcript</h2>
-        <button
-          className="switch"
-          role="switch"
-          aria-checked={auto}
-          onClick={() => setAuto(!auto)}
-        >
-          Auto-scroll
-          <span />
-        </button>
+        <TurnActivity text={call ? waitingFor(call) : undefined} />
+        <Switch
+          className="auto-scroll"
+          label="Auto-scroll"
+          checked={auto}
+          onCheckedChange={setAuto}
+        />
       </div>
       {call?.lines.length ? (
         <Lines lines={call.lines} scroll={auto} />
       ) : (
-        <div className="empty flex-1">
-          <MessagesSquare size={30} />
-          <h3>
-            {done
-              ? "No speech captured"
-              : busy(call)
-                ? "Waiting for speech"
-                : "Waiting for a call"}
-          </h3>
-          <p>
-            {done
-              ? "Review the session details in the call summary."
-              : draft.live
-                ? "Live dialogue appears here after pickup."
-                : "Your simulation will appear here. No calls are placed."}
-          </p>
-        </div>
+        <Waiting call={call} live={draft.live} />
       )}
-      <form
-        className="instruction flex items-center"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (text.trim() && (await send("instruct", text))) {
-            write("");
-            ref.current?.focus();
+      <PromptInput
+        key={call?.id ?? "idle"}
+        className="instruction"
+        disabled={!on}
+        aria-label="Assistant instruction"
+        placeholder="Send an instruction…"
+        labels={{ send: "Send instruction", stop: "Sending instruction…" }}
+        minRows={1}
+        maxRows={3}
+        maxLength={500}
+        value={text}
+        onValueChange={write}
+        loading={pending}
+        onSubmit={async (value) => {
+          if (sending.current || !on) return;
+          sending.current = true;
+          setPending(true);
+          try {
+            if (await send("instruct", value))
+              write((current) => (current === text ? "" : current));
+          } finally {
+            sending.current = false;
+            setPending(false);
           }
         }}
-      >
-        <input
-          ref={ref}
-          disabled={!on}
-          aria-label="Assistant instruction"
-          placeholder="Send an instruction…"
-          maxLength={500}
-          value={text}
-          onChange={(e) => write(e.target.value)}
-        />
-        <button
-          type="submit"
-          aria-label="Send instruction"
-          disabled={!on || !text.trim()}
-          className="primary"
-        >
-          <ArrowUp />
-        </button>
-      </form>
+      />
     </main>
   );
 }

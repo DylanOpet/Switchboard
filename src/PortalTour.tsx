@@ -1,11 +1,20 @@
+import { Button } from "./Controls";
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { Pagination } from "@/components/motion/pagination";
+import { MorphingModalView } from "@/components/motion/morphing-modal";
+import {
+  Breadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbSeparator,
+  BreadcrumbPage,
+} from "@/components/motion/breadcrumb";
 import {
   ArrowLeft,
   ArrowRight,
   ArrowRightLeft,
   Check,
-  ChevronRight,
   KeyRound,
   LockKeyhole,
   Phone,
@@ -161,80 +170,72 @@ export function PortalTour({
       close={close}
     >
       <div className="tour-pages">
-        <div
+        <Pagination
           className="tour-meter"
-          aria-label={"Example " + (index + 1) + " of " + pages.length}
-        >
-          {pages.map((p, i) => (
-            <button
-              key={p.title}
-              aria-label={"Example " + (i + 1) + " · " + p.title}
-              aria-current={index === i ? "step" : undefined}
-              onClick={() => set(i)}
-            >
-              <i className={i <= index ? "lit" : ""} />
-            </button>
-          ))}
-        </div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={index}
-            className="tour-scene"
-            role="region"
-            aria-live="polite"
-            aria-label={frame.title}
-            initial={{ opacity: 0, x: reduced ? 0 : 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.18 }}
-          >
-            <h3>{frame.title}</h3>
-            <div className="tour-route">
-              {frame.path.map((item, i) => (
-                <span key={item}>
-                  {i > 0 && <ChevronRight />}
-                  {item}
-                </span>
-              ))}
-            </div>
-            <div className="example-values">
-              <div>
-                <Icon />
-                Example settings
-                <span>
-                  {index + 1} / {pages.length}
-                </span>
+          aria-label="Setup examples"
+          page={index + 1}
+          totalPages={pages.length}
+          getPageLabel={(n) => "Example " + n + " · " + pages[n - 1].title}
+          showArrows={false}
+          onPageChange={(n) => set(n - 1)}
+        />
+        <div className="tour-stack" aria-live="polite">
+          <MorphingModalView className="tour-scene" viewId={frame.title}>
+            <div role="region" aria-label={frame.title}>
+              <h3>{frame.title}</h3>
+              <Breadcrumb className="tour-route" aria-label="Portal path">
+                <BreadcrumbList maxItems={Infinity}>
+                  {frame.path.map((item, i) => (
+                    <BreadcrumbItem key={item}>
+                      {i > 0 && <BreadcrumbSeparator />}
+                      {i === frame.path.length - 1 ? (
+                        <BreadcrumbPage>{item}</BreadcrumbPage>
+                      ) : (
+                        <span>{item}</span>
+                      )}
+                    </BreadcrumbItem>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
+              <div className="example-values">
+                <div>
+                  <Icon />
+                  Example settings
+                  <span>
+                    {index + 1} / {pages.length}
+                  </span>
+                </div>
+                <dl>
+                  {frame.rows.map(([k, v], i) => (
+                    <motion.div
+                      key={k}
+                      initial={{ y: reduced ? 0 : 5 }}
+                      animate={{ y: 0 }}
+                      transition={{
+                        duration: reduced ? 0 : 0.2,
+                        delay: reduced ? 0 : 0.055 * i,
+                      }}
+                    >
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </motion.div>
+                  ))}
+                </dl>
               </div>
-              <dl>
-                {frame.rows.map(([k, v], i) => (
-                  <motion.div
-                    key={k}
-                    initial={{ y: reduced ? 0 : 5 }}
-                    animate={{ y: 0 }}
-                    transition={{
-                      duration: reduced ? 0 : 0.2,
-                      delay: reduced ? 0 : 0.055 * i,
-                    }}
-                  >
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </motion.div>
-                ))}
-              </dl>
+              <p>{frame.note}</p>
+              <GuideLink page={frame.link}>{frame.action}</GuideLink>
             </div>
-            <p>{frame.note}</p>
-            <GuideLink page={frame.link}>{frame.action}</GuideLink>
-          </motion.div>
-        </AnimatePresence>
+          </MorphingModalView>
+        </div>
       </div>
       <div className="actions">
         {index > 0 && (
-          <button onClick={() => set(index - 1)}>
+          <Button onClick={() => set(index - 1)}>
             <ArrowLeft />
             Previous
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           className="primary"
           onClick={() => (last ? close() : set(index + 1))}
         >
@@ -249,7 +250,7 @@ export function PortalTour({
               <ArrowRight />
             </>
           )}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

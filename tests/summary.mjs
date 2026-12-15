@@ -1,6 +1,7 @@
 // Browser-only simulations, no provider requests or access to the OS credential store.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { choose } from "./choice.mjs";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
 import axe from "axe-core";
@@ -101,7 +102,7 @@ try {
   await button("Open console").click();
   await page.clock.setFixedTime(new Date(epoch));
   await button("Review simulation").click();
-  await dialog.getByLabel("Rehearsal").selectOption("appointment");
+  await choose(dialog, "Rehearsal", "appointment");
   await button("Start simulation").click();
   await button("Call in progress").waitFor();
   await page.clock.setFixedTime(new Date(epoch + 42000));
@@ -154,7 +155,7 @@ try {
     ["support", "AT-5821"],
     ["inquiry", "Patio only"],
   ]) {
-    await dialog.getByLabel("Switch simulation example").selectOption(id);
+    await choose(dialog, "Switch simulation example", id);
     await dialog.getByText(word, { exact: true }).first().waitFor();
     if (id === "support") {
       await checkSource("00:16");
@@ -187,7 +188,7 @@ try {
     .waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await validate("mobile");
-  await button("Highlights").click();
+  await dialog.getByRole("tab", { name: "Highlights" }).click();
   await validate("mobile-recap");
   await page.keyboard.press("Control+f");
   await search.waitFor();
@@ -286,6 +287,7 @@ try {
     };
     let count = 0;
     window.unexpected = [];
+    window.transcriptReads = [];
     window.__TAURI_INTERNALS__ = {
       invoke: async (cmd, args) => {
         switch (cmd) {
@@ -340,8 +342,17 @@ try {
                 destination: "+14155550111",
                 reason: "Connection lost",
               },
+              ...Array.from({ length: 250 }, (_, i) => ({
+                ...row,
+                id: "archive" + i,
+                started: row.started - (i + 1) * 3600000,
+                destination: i === 249 ? "+14155550197" : "+14155550199",
+                saved: false,
+                phase: "failed",
+              })),
             ];
           case "transcript":
+            window.transcriptReads.push(args.id);
             return lines;
           case "call_recap":
             if (args.id === "fallback")
@@ -376,6 +387,74 @@ try {
     .filter({ hasText: "0142" })
     .getByText("Saved", { exact: true })
     .waitFor();
+  // A large history should stay virtualized at both row heights. Search
+  // every result page without fetching private transcript text.
+  const archive = page.locator(".history-grid .overflow-auto");
+  const findCall = page.getByRole("combobox", { name: "Find a call" });
+  const results = page.getByRole("option");
+  for (const width of [920, 390]) {
+    await page.setViewportSize({ width, height: width === 920 ? 650 : 844 });
+    // The previous row height and virtual offset can briefly agree after
+    // resize. Wait for both to reflect the new breakpoint before scrolling.
+    await page.waitForFunction(
+      (expected) => {
+        const node = document.querySelector(".history-grid .overflow-auto");
+        const row = node.querySelector("tbody tr[data-selected]");
+        return (
+          row?.getBoundingClientRect().height === expected &&
+          Math.abs(node.scrollHeight / 253 - expected) < 2
+        );
+      },
+      width === 920 ? 62 : 133,
+    );
+    await archive.evaluate((node) => (node.scrollTop = node.scrollHeight));
+    await archive.getByText(/0197/).waitFor();
+    assert.equal(
+      await archive.locator("table").getAttribute("aria-rowcount"),
+      "254",
+    );
+    assert.match(
+      await archive.locator('[aria-rowindex="254"]').textContent(),
+      /0197/,
+    );
+    assert.ok((await archive.locator("tbody .destination").count()) < 60);
+    assert.ok(
+      await archive.evaluate(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      ),
+    );
+    await button("Find a call").click();
+    await findCall.fill("failed");
+    await button("Next page").click();
+    await page.locator('[role="option"][aria-posinset="41"]').waitFor();
+    assert.equal(await results.count(), 40);
+    await page.keyboard.press("PageUp");
+    await page.locator('[role="option"][aria-posinset="1"]').waitFor();
+    await button("Page 7").click();
+    await page.locator('[role="option"][aria-posinset="250"]').waitFor();
+    assert.equal(await results.count(), 10);
+    assert.ok(
+      await dialog.evaluate(
+        (node) =>
+          node.scrollWidth <= node.clientWidth + 1 &&
+          node.getBoundingClientRect().bottom <= innerHeight,
+      ),
+    );
+    if (inspect)
+      await dialog.screenshot({
+        path: ".qa/recaps/archive-" + width + ".png",
+        animations: "disabled",
+      });
+    await findCall.fill("0197");
+    await results.getByText(/0197/).waitFor();
+    assert.equal(await results.count(), 1);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await archive.evaluate((node) => (node.scrollTop = 0));
+    await archive.getByText(/0142/).waitFor();
+  }
+  assert.deepEqual(await page.evaluate(() => window.transcriptReads), []);
+  await page.setViewportSize({ width: 1280, height: 850 });
   await history("0142");
   await dialog.getByText("Saved locally").waitFor();
   await dialog.getByText("Preparing AI recap…").waitFor();

@@ -250,13 +250,13 @@ async function guide(width, height, reduce) {
     await page.keyboard.press("Enter");
   } else await go("Set up live calls");
   await page.getByLabel("Assistant name").waitFor();
-  const neutral = page.getByRole("button", { name: /^Assistant only/ });
+  const neutral = page.getByRole("radio", { name: /^Assistant only/ });
   assert.ok(await neutral.isDisabled());
   await fill("Calling for", "Alex Reed");
   await fill("Name pronunciation", "Reed rhymes with seed");
   await neutral.click();
-  assert.equal(await neutral.getAttribute("aria-pressed"), "true");
-  await page.getByRole("button", { name: /^AI assistant/ }).click();
+  assert.equal(await neutral.getAttribute("aria-checked"), "true");
+  await page.getByRole("radio", { name: /^AI assistant/ }).click();
   await screen("assistant");
   await go("Continue");
   await go("See examples");
@@ -308,12 +308,12 @@ async function guide(width, height, reduce) {
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
   await go("Continue");
-  await page.getByRole("button", { name: /Quick test/ }).click();
+  await page.getByRole("radio", { name: /Quick test/ }).click();
   assert.equal(await page.getByLabel("Time limit").inputValue(), "45");
-  await page.getByRole("button", { name: /Long call/ }).click();
+  await page.getByRole("radio", { name: /Long call/ }).click();
   assert.equal(await page.getByLabel("Time limit").inputValue(), "1800");
   assert.equal(await page.getByLabel("Budget").inputValue(), "1.5");
-  await page.getByRole("button", { name: /Everyday/ }).click();
+  await page.getByRole("radio", { name: /Everyday/ }).click();
   await screen("limits");
   await go("Continue");
   const record = page.getByRole("checkbox", {

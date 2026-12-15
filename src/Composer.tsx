@@ -1,7 +1,21 @@
+import {
+  Button,
+  Field,
+  Choice,
+  VoiceChoice,
+  Disclosure,
+  Problem,
+} from "./Controls";
 import { useState } from "react";
+import { PromptEditor } from "@/components/agents/prompt-input";
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from "@/components/motion/popover";
 import {
   AudioLines,
-  ChevronDown,
+  Info,
   Plus,
   Check as Approved,
   Phone,
@@ -20,7 +34,6 @@ import {
   money,
   phone,
   title,
-  voices,
   fieldLabels,
   introduction,
   type DetailField,
@@ -69,17 +82,15 @@ export function Composer({
       <fieldset disabled={locked}>
         <label>
           Destination
-          <div className="control">
-            <Phone />
-            <input
-              type="tel"
-              value={call ? phone(draft.destination) : draft.destination}
-              autoComplete="off"
-              placeholder="+1 (415) 555-0142"
-              maxLength={32}
-              onChange={(e) => edit({ destination: e.target.value })}
-            />
-          </div>
+          <Field
+            leftIcon={<Phone />}
+            type="tel"
+            value={call ? phone(draft.destination) : draft.destination}
+            autoComplete="off"
+            placeholder="+1 (415) 555-0142"
+            maxLength={32}
+            onChange={(value) => edit({ destination: value })}
+          />
         </label>
         {draft.live && !call && dest && (
           <div className="quick-allow" aria-live="polite">
@@ -93,61 +104,55 @@ export function Composer({
                 Allowed number
               </span>
             ) : (
-              <button type="button" className="link-button" onClick={allow}>
+              <Button type="button" className="link-button" onClick={allow}>
                 <Plus />
                 Allow this number
-              </button>
+              </Button>
             )}
           </div>
         )}
-        <label>
-          Assistant voice
-          <div className="control">
-            <AudioLines />
-            <select
-              value={draft.voice}
-              onChange={(e) => edit({ voice: e.target.value })}
-            >
-              {voices.map((v) => (
-                <option key={v} value={v.toLowerCase()}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="drop" />
-          </div>
-        </label>
+        <VoiceChoice
+          label="Assistant voice"
+          value={draft.voice}
+          icon={<AudioLines />}
+          disabled={locked}
+          onChange={(voice) => edit({ voice })}
+        />
         <label>
           Call objective
-          <textarea
+          <PromptEditor
+            className="draft-editor"
             value={draft.objective}
             placeholder="What should the assistant accomplish?"
             maxLength={3000}
-            onChange={(e) => edit({ objective: e.target.value })}
+            onValueChange={(objective) => edit({ objective })}
           />
         </label>
-        <details className="intro-editor">
-          <summary className="disclosure">
-            <ShieldCheck size={20} />
-            <span>{identity.assistant} · Introduction</span>
-            <ChevronDown className="ml-auto" size={16} />
-          </summary>
+        <Disclosure
+          className="intro-editor"
+          title={
+            <>
+              <ShieldCheck size={20} />
+              <span>{identity.assistant} · Introduction</span>
+            </>
+          }
+        >
           <p className="opening">{introduction(identity, draft.topic)}</p>
           <label>
             Opening topic
-            <input
+            <Field
               value={draft.topic}
               maxLength={100}
               autoComplete="off"
               placeholder="Auto from objective"
-              onChange={(e) => edit({ topic: e.target.value })}
+              onChange={(value) => edit({ topic: value })}
             />
           </label>
           <p className="muted">
             Use a short phrase like “appointment availability.” This may be
             heard by a screener or voicemail.
           </p>
-        </details>
+        </Disclosure>
         {draft.live && (
           <Check
             value={draft.record}
@@ -166,12 +171,12 @@ export function Composer({
         )}
       </fieldset>
       {call && !busy(call) ? (
-        <button className="primary w-full" onClick={reset}>
+        <Button className="primary w-full" onClick={reset}>
           <RotateCcw />
           New call
-        </button>
+        </Button>
       ) : (
-        <button className="primary w-full" onClick={review} disabled={locked}>
+        <Button className="primary w-full" onClick={review} disabled={locked}>
           {call ? (
             "Call in progress"
           ) : (
@@ -180,24 +185,64 @@ export function Composer({
               {draft.live ? "Review live call" : "Review simulation"}
             </>
           )}
-        </button>
+        </Button>
       )}
       {draft.live && !locked && (!config.verified || !config.caller) && (
-        <button className="setup-call" onClick={setup}>
+        <Button className="setup-call" onClick={setup}>
           Set up live calls
-        </button>
+        </Button>
       )}
       {exitSimulation && !busy(call) && (
-        <button
+        <Button
           className="setup-call"
           onClick={exitSimulation}
           disabled={pending}
         >
           Exit simulation
-        </button>
+        </Button>
       )}
       <section className="session">
-        <h3>Session</h3>
+        <div className="session-title">
+          <h3>Session</h3>
+          <Popover side="top" align="end" panelRadius={12} sideOffset={8}>
+            <PopoverTrigger>
+              <Button className="icon" aria-label="How session limits work">
+                <Info />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              className="session-help"
+              aria-label="Session limits"
+            >
+              <strong>
+                {draft.live ? "Estimated call cost" : "Offline simulation"}
+              </strong>
+              <p>
+                {draft.live ? (
+                  <>
+                    The estimate uses $
+                    {(0.05 + config.carrierRate).toFixed(
+                      config.carrierRate ? 4 : 2,
+                    )}{" "}
+                    per minute
+                    {config.carrierRate
+                      ? ", including your carrier estimate"
+                      : ", excluding carrier charges"}
+                    . Actual charges can exceed the spend limit.
+                  </>
+                ) : (
+                  "The simulator runs on this device. It won’t dial the number or use provider credits."
+                )}
+              </p>
+              {draft.live && (
+                <p>
+                  Adjust time and spending limits in Settings under Limits
+                  before your next call.
+                </p>
+              )}
+            </PopoverContent>
+          </Popover>
+        </div>
         <Pairs
           items={[
             ["Model", "GPT-Live 1.1"],
@@ -246,7 +291,10 @@ export function ReviewDialog({
       heading={d.live ? "Authorize outbound call" : "Review simulation"}
       close={close}
     >
-      <div className={d.live ? "dialog-body live-review" : "dialog-body"}>
+      <div
+        data-select-boundary
+        className={d.live ? "dialog-body live-review" : "dialog-body"}
+      >
         <h3 className="number">
           {phone(sample?.destination ?? d.destination)}
         </h3>
@@ -275,28 +323,28 @@ export function ReviewDialog({
             <p className="safe">
               This simulation runs offline. No one is called or charged.
             </p>
-            <label>
+            <div className="field-name">
               Rehearsal
-              <select
+              <Choice<Rehearsal>
+                label="Rehearsal"
                 value={scenario}
                 disabled={pending}
-                onChange={(e) => setScenario(e.target.value as Rehearsal)}
-              >
-                <option value="conversation">Standard conversation</option>
-                <optgroup label="Example conversations">
-                  {scenarios.map((key) => (
-                    <option key={key} value={key}>
-                      {example(key)?.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <option value="answered">Handoff · I answer</option>
-                <option value="unavailable">Handoff · No answer</option>
-                <option value="requiresCallerId">
-                  They need a call from my number
-                </option>
-              </select>
-            </label>
+                onChange={setScenario}
+                options={[
+                  { value: "conversation", label: "Standard conversation" },
+                  ...scenarios.map((key) => ({
+                    value: key,
+                    label: example(key)?.label ?? title(key),
+                  })),
+                  { value: "answered", label: "Handoff · I answer" },
+                  { value: "unavailable", label: "Handoff · No answer" },
+                  {
+                    value: "requiresCallerId",
+                    label: "They need a call from my number",
+                  },
+                ]}
+              />
+            </div>
           </>
         )}
         <h4>Objective</h4>
@@ -317,11 +365,10 @@ export function ReviewDialog({
                 : " The assistant will be asked to announce recording. Verify that you hear it.")}
           </p>
         )}
-        <details>
-          <summary>Assistant rules</summary>
+        <Disclosure title="Assistant rules">
           <p>{r.greeting}</p>
           <p className="preserve mt-3">{r.rules}</p>
-        </details>
+        </Disclosure>
         {d.live && r.handoff && (
           <section className="handoff-review">
             <h4>If they need to speak to you</h4>
@@ -349,8 +396,7 @@ export function ReviewDialog({
             ) : (
               <p className="muted">{r.handoff.unavailable}</p>
             )}
-            <details>
-              <summary>Preview verification replies</summary>
+            <Disclosure title="Preview verification replies">
               {autoHandoff && (
                 <>
                   <h5>Offer a handoff</h5>
@@ -361,7 +407,7 @@ export function ReviewDialog({
               <p>{r.handoff.callback}</p>
               <h5>They require a call from your phone</h5>
               <p>{r.handoff.direct}</p>
-            </details>
+            </Disclosure>
           </section>
         )}
         {d.live && (
@@ -418,17 +464,13 @@ export function ReviewDialog({
                 audio tracks locally.
               </Check>
             )}
-            {error && (
-              <p className="danger" role="alert">
-                {error}
-              </p>
-            )}
+            {error && <Problem className="danger">{error}</Problem>}
           </fieldset>
         )}
-        <button onClick={close} disabled={pending}>
+        <Button onClick={close} disabled={pending}>
           Back
-        </button>
-        <button
+        </Button>
+        <Button
           className="primary"
           disabled={pending || (d.live && !confirm) || (d.record && !consent)}
           onClick={() => submit(consent, fields, autoHandoff, scenario)}
@@ -444,7 +486,7 @@ export function ReviewDialog({
               Start simulation
             </>
           )}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

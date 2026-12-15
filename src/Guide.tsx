@@ -1,15 +1,16 @@
+import { StatusIcon } from "@/components/motion/status-icon";
+import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
+import { ExpandingArrowButton } from "@/components/motion/expanding-arrow-button";
+import { Button, Field, Problem } from "./Controls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
   PanelsTopLeft,
-  CircleCheck,
   LockKeyhole,
   PhoneOutgoing,
-  Play,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -46,14 +47,7 @@ import {
 import { PortalTour } from "./PortalTour";
 import { VoicePrint } from "./VoicePrint";
 
-export function Wordmark() {
-  return (
-    <div className="wordmark">
-      <img src="/switchboard.svg" alt="" width="32" height="32" />
-      Switchboard
-    </div>
-  );
-}
+import { Wordmark } from "./Common";
 
 const labels = [
   "Welcome",
@@ -172,10 +166,10 @@ export function Instructions({ name }: { name: keyof typeof guideContent }) {
         <GuideLink page={name === "openai" ? "openaiKeys" : "telnyx"}>
           {name === "openai" ? "Open API keys" : "Open Mission Control"}
         </GuideLink>
-        <button className="text-action" onClick={() => show(true)}>
+        <Button className="text-action" onClick={() => show(true)}>
           <PanelsTopLeft />
           See examples
-        </button>
+        </Button>
       </div>
       {tour && (
         <PortalTour
@@ -184,30 +178,25 @@ export function Instructions({ name }: { name: keyof typeof guideContent }) {
           close={() => show(false)}
         />
       )}
-      <ol>
-        {guideContent[name].map(([title, body], i) => (
-          <li key={title}>
-            <button
-              type="button"
-              onClick={() => select(expanded === i ? -1 : i)}
-              aria-expanded={expanded === i}
-            >
-              <span>{i + 1}</span>
-              {title}
-              <ChevronDown />
-            </button>
-            {expanded === i && (
-              <motion.div
-                initial={{ opacity: 0, y: -3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                {body}
-              </motion.div>
-            )}
-          </li>
-        ))}
-      </ol>
+      <BouncyAccordion
+        className="guide-accordion"
+        value={expanded < 0 ? null : String(expanded)}
+        onValueChange={(id) => select(id === null ? -1 : Number(id))}
+        items={guideContent[name].map(([title, description], index) => ({
+          id: String(index),
+          title,
+          description,
+          icon: index + 1,
+        }))}
+        classNames={{
+          item: "guide-item",
+          trigger: "guide-trigger",
+          icon: "guide-index",
+          title: "guide-title",
+          content: "guide-panel",
+          description: "guide-explanation",
+        }}
+      />
     </div>
   );
 }
@@ -393,19 +382,19 @@ export function Guide({
       <div className="guide-bar">
         <Wordmark />
         {!welcome && <span className="guide-loc">Setup</span>}
-        <button
+        <Button
           className="text-action"
           disabled={blocked}
           onClick={() => move(welcome ? "assistant" : stage, "close")}
         >
           {welcome ? "Open console" : "Save and exit"}
           <ArrowUpRight />
-        </button>
+        </Button>
       </div>
       {!welcome && (
         <div className="step-nav" role="navigation" aria-label="Setup progress">
           {steps.slice(1).map((id, n) => (
-            <button
+            <Button
               type="button"
               aria-current={stage === id ? "step" : undefined}
               disabled={blocked}
@@ -417,7 +406,7 @@ export function Guide({
               {stage === id && (
                 <motion.i layoutId="guide-active" transition={transition} />
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -455,18 +444,20 @@ export function Guide({
                   follow the call live.
                 </p>
                 <div className="hero-actions">
-                  <button
-                    className="primary"
+                  <ExpandingArrowButton
+                    compact
+                    className="simulate-start"
+                    accentClassName="simulate-tile"
+                    labelClassName="simulate-text"
                     disabled={blocked}
                     onClick={() => move("assistant", "demo")}
                   >
-                    <Play fill="currentColor" />
                     Try a free simulation
-                  </button>
-                  <button disabled={blocked} onClick={() => move("assistant")}>
+                  </ExpandingArrowButton>
+                  <Button disabled={blocked} onClick={() => move("assistant")}>
                     Set up live calls
                     <ArrowRight />
-                  </button>
+                  </Button>
                 </div>
                 <div className="assurance">
                   No account needed for the offline simulation
@@ -594,7 +585,7 @@ export function Guide({
                     <h2>Check your setup</h2>
                     <div className="readiness">
                       {readiness.map((s) => (
-                        <button
+                        <Button
                           key={s.label}
                           onClick={() => move(s.step)}
                           disabled={blocked}
@@ -603,7 +594,11 @@ export function Guide({
                           <span className={s.ready ? "safe" : "next-link"}>
                             {s.ready ? (
                               <>
-                                <CircleCheck />
+                                <StatusIcon
+                                  decorative
+                                  size={16}
+                                  status="success"
+                                />
                                 {s.step === "openai"
                                   ? "Model visible"
                                   : s.label.includes("Caller")
@@ -617,26 +612,26 @@ export function Guide({
                               </>
                             )}
                           </span>
-                        </button>
+                        </Button>
                       ))}
                     </div>
                     <label>
                       Phone to call
-                      <input
+                      <Field
                         type="tel"
                         value={test}
                         maxLength={32}
                         autoComplete="off"
                         placeholder="+1 415 555 0142"
-                        onChange={(e) => number(e.target.value)}
+                        onChange={(value) => number(value)}
                       />
                     </label>
                     {test && (!target || target === line) ? (
-                      <p className="warning" role="alert">
+                      <Problem className="warning">
                         {!target
                           ? "Include the country code, starting with +."
                           : "Use a different phone from your outbound caller ID."}
-                      </p>
+                      </Problem>
                     ) : (
                       <p className="muted">
                         {target && config.allowlist.includes(target)
@@ -664,16 +659,16 @@ export function Guide({
         </AnimatePresence>
       </div>
       {error && (
-        <div className="stage-problem" role="alert">
+        <Problem className="stage-problem">
           <span>{error}</span>
-          <button className="text-action" onClick={discard}>
+          <Button className="text-action" onClick={discard}>
             Discard unsaved edits
-          </button>
-        </div>
+          </Button>
+        </Problem>
       )}
       {!welcome && (
         <div className="guide-footer">
-          <button
+          <Button
             type="button"
             className="text-action"
             onClick={() => move(steps[i - 1])}
@@ -681,7 +676,7 @@ export function Guide({
           >
             <ArrowLeft />
             Back
-          </button>
+          </Button>
           <div className="footer-safe">
             <LockKeyhole />
             Setup never dials
@@ -689,31 +684,31 @@ export function Guide({
           <div className="step-buttons">
             {stage === "review" ? (
               <>
-                <button disabled={blocked} onClick={() => move(stage, "close")}>
+                <Button disabled={blocked} onClick={() => move(stage, "close")}>
                   Finish later
-                </button>
+                </Button>
                 {missing ? (
-                  <button
+                  <Button
                     className="primary"
                     disabled={blocked}
                     onClick={() => move(missing.step)}
                   >
                     {missing.detail}
                     <ArrowRight />
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     className="primary"
                     disabled={blocked || !available}
                     onClick={() => move(stage, "test")}
                   >
                     Prepare test call
                     <ArrowRight />
-                  </button>
+                  </Button>
                 )}
               </>
             ) : (
-              <button
+              <Button
                 className="primary"
                 disabled={blocked}
                 onClick={() => move(steps[i + 1])}
@@ -724,7 +719,7 @@ export function Guide({
                   ? "Continue for now"
                   : "Continue"}
                 <ArrowRight />
-              </button>
+              </Button>
             )}
           </div>
         </div>

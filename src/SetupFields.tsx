@@ -1,14 +1,14 @@
+import { Button, Field, VoiceChoice, Problem } from "./Controls";
+import { RadioGroup, RadioGroupItem } from "@/components/motion/radio";
+import { DigitSwap } from "@/components/motion/digit-swap";
+import { StatusIcon } from "@/components/motion/status-icon";
 import { type ReactNode, useState } from "react";
 import {
   ArrowUpRight,
-  Check as Tick,
-  CircleAlert,
   Clipboard,
   KeyRound,
-  LoaderCircle,
   LockKeyhole,
   Phone,
-  ShieldCheck,
   Trash2,
   Eye,
   Mic2,
@@ -18,7 +18,6 @@ import { Check } from "./Common";
 import {
   api,
   native,
-  voices,
   fieldLabels,
   introduction,
   time,
@@ -46,7 +45,7 @@ export function GuideLink({
   const [failed, fail] = useState(false);
   return (
     <span className="guide-link">
-      <button
+      <Button
         type="button"
         className="link-button"
         onClick={async () => {
@@ -64,7 +63,7 @@ export function GuideLink({
       >
         {children}
         <ArrowUpRight />
-      </button>
+      </Button>
       {failed && (
         <span className="guide-fallback" role="alert">
           Open this address in your browser
@@ -92,79 +91,79 @@ export function IdentityFields({
       <div className="profile-grid">
         <label>
           Assistant name
-          <input
+          <Field
             autoComplete="off"
             maxLength={36}
             value={identity.assistant}
-            onChange={(e) => change({ ...identity, assistant: e.target.value })}
+            onChange={(value) => change({ ...identity, assistant: value })}
           />
         </label>
         {selectVoice && (
-          <label>
-            Voice
-            <select value={voice} onChange={(e) => selectVoice(e.target.value)}>
-              {voices.map((v) => (
-                <option key={v} value={v.toLowerCase()}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+          <VoiceChoice
+            label="Voice"
+            value={voice ?? ""}
+            onChange={selectVoice}
+          />
         )}
         <label className={selectVoice ? "span-all" : ""}>
           Calling for <span className="hint">Optional</span>
-          <input
+          <Field
             autoComplete="off"
             placeholder="Your public name"
             maxLength={90}
             value={identity.owner}
-            onChange={(e) =>
+            onChange={(value) =>
               change({
                 ...identity,
-                owner: e.target.value,
-                neutral: !!e.target.value.trim() && identity.neutral,
+                owner: value,
+                neutral: !!value.trim() && identity.neutral,
               })
             }
           />
         </label>
         <label className="span-all">
           Name pronunciation <span className="hint">Optional</span>
-          <input
+          <Field
             autoComplete="off"
             spellCheck={false}
             placeholder="For example, Reed rhymes with seed"
             maxLength={90}
             value={identity.pronunciation}
-            onChange={(e) =>
-              change({ ...identity, pronunciation: e.target.value })
-            }
+            onChange={(value) => change({ ...identity, pronunciation: value })}
           />
         </label>
       </div>
       <div className="choice-block">
         <span className="field-name">Introduction</span>
-        <div className="pair-choices" role="group" aria-label="Introduction">
-          {[false, true].map((neutral) => (
-            <button
-              type="button"
-              key={String(neutral)}
-              className="pick"
-              disabled={neutral && !owner}
-              aria-pressed={neutral === !!(identity.neutral && owner)}
-              onClick={() => change({ ...identity, neutral })}
-            >
-              <span>
-                {neutral ? "Assistant only" : "AI assistant"}
-                <i>{neutral === !!(identity.neutral && owner) && <Tick />}</i>
-              </span>
-              <small>
-                {neutral && !owner
-                  ? "Add your public name to use this greeting."
-                  : "“" + introduction({ ...identity, neutral }) + "”"}
-              </small>
-            </button>
-          ))}
-        </div>
+        <RadioGroup
+          className="pair-choices"
+          aria-label="Introduction"
+          orientation="horizontal"
+          value={identity.neutral && owner ? "neutral" : "ai"}
+          onValueChange={(value) =>
+            change({ ...identity, neutral: value === "neutral" && !!owner })
+          }
+        >
+          <RadioGroupItem
+            value="ai"
+            className="pick"
+            label="AI assistant"
+            description={
+              "“" + introduction({ ...identity, neutral: false }) + "”"
+            }
+          />
+          <RadioGroupItem
+            value="neutral"
+            className="pick"
+            label="Assistant only"
+            disabled={!owner}
+            description={
+              owner
+                ? "“" + introduction({ ...identity, neutral: true }) + "”"
+                : "Add your public name to use this greeting."
+            }
+          />
+        </RadioGroup>
         <p className={identity.neutral && owner ? "warning" : "muted"}>
           Use a neutral greeting only where allowed. Your assistant is
           instructed to identify itself as AI when asked.
@@ -193,6 +192,27 @@ export function CredentialGuidance() {
         : "Use the desktop app to import and check credentials. Never paste keys into this browser preview."}
     </p>
   );
+}
+
+export function CheckStatus({
+  connection,
+  service,
+}: {
+  connection: Connection;
+  service: Service;
+}) {
+  const result = connection.checks[service]?.status;
+  const status =
+    connection.pending === service + "-check"
+      ? "syncing"
+      : result === "verified"
+        ? "success"
+        : result === "failed"
+          ? "error"
+          : result === "inconclusive"
+            ? "warning"
+            : "idle";
+  return <StatusIcon decorative size={17} status={status} />;
 }
 
 export function Credentials({
@@ -240,7 +260,7 @@ export function Credentials({
                         : "Checking…"}
                   </div>
                 </div>
-                <button
+                <Button
                   className="import"
                   type="button"
                   aria-label={(filled ? "Replace " : "Import ") + labels[slot]}
@@ -258,9 +278,9 @@ export function Credentials({
                     : filled
                       ? "Replace"
                       : "Import"}
-                </button>
+                </Button>
                 {filled && (
-                  <button
+                  <Button
                     className={
                       "danger " + (confirm === slot ? "remove-confirm" : "icon")
                     }
@@ -277,13 +297,13 @@ export function Credentials({
                     }}
                   >
                     {confirm === slot ? "Remove?" : <Trash2 />}
-                  </button>
+                  </Button>
                 )}
               </div>
               {c.slotProblem[slot] && (
-                <p role="alert" className="warning inline-alert">
+                <Problem className="warning inline-alert">
                   {c.slotProblem[slot]}
-                </p>
+                </Problem>
               )}
             </div>
           );
@@ -293,24 +313,24 @@ export function Credentials({
       {(c.problem || fields.some((f) => c.slots?.[f] === "locked")) && (
         <p className="warning">
           {c.problem || "Unlock your operating system’s credential store."}{" "}
-          <button className="link-button" onClick={c.refresh}>
+          <Button className="link-button" onClick={c.refresh}>
             Check again
-          </button>
+          </Button>
         </p>
       )}
       <div className="check-actions">
-        <button
+        <Button
           type="button"
           onClick={() => void c.check(service)}
           disabled={!native || !hasCredentials(c.slots, service) || !!c.pending}
         >
-          {checking ? <LoaderCircle className="turn" /> : <ShieldCheck />}
+          <CheckStatus connection={c} service={service} />
           {checking
             ? "Checking…"
             : "Check " +
               company +
               (service === "openai" ? " access" : " credentials")}
-        </button>
+        </Button>
         <span className="muted">No call is placed</span>
       </div>
       <AnimatePresence>
@@ -324,7 +344,6 @@ export function Credentials({
               "result " + (result.status === "verified" ? "safe" : "warning")
             }
           >
-            {result.status === "verified" ? <Tick /> : <CircleAlert />}
             <span>{result.message}</span>
           </motion.div>
         )}
@@ -343,12 +362,12 @@ export function Caller({
     <div className="form-stack">
       <label>
         Outbound caller ID
-        <input
+        <Field
           type="tel"
           autoComplete="off"
           placeholder="+1 415 555 0100"
           value={c.caller}
-          onChange={(e) => change({ caller: e.target.value, verified: false })}
+          onChange={(value) => change({ caller: value, verified: false })}
         />
       </label>
       <Check value={c.verified} set={(verified) => change({ verified })}>
@@ -358,6 +377,11 @@ export function Caller({
     </div>
   );
 }
+const presets = [
+  { label: "Quick test", seconds: 45, budget: 0.25 },
+  { label: "Everyday", seconds: 300, budget: 1 },
+  { label: "Long call", seconds: 1800, budget: 1.5 },
+];
 export function Limits({
   config,
   change,
@@ -368,31 +392,35 @@ export function Limits({
   const duration = costMinutes(config);
   return (
     <div className="form-stack">
-      <div className="presets" role="group" aria-label="Limit presets">
-        {(
-          [
-            ["Quick test", 45, 0.25],
-            ["Everyday", 300, 1],
-            ["Long call", 1800, 1.5],
-          ] as const
-        ).map(([title, seconds, budget]) => (
-          <button
-            key={title}
-            type="button"
+      <RadioGroup
+        className="presets"
+        aria-label="Limit presets"
+        orientation="horizontal"
+        value={
+          presets.find(
+            (p) => p.seconds === config.seconds && p.budget === config.budget,
+          )?.label ?? ""
+        }
+        onValueChange={(value) => {
+          const selected = presets.find((p) => p.label === value);
+          if (selected)
+            change({ seconds: selected.seconds, budget: selected.budget });
+        }}
+      >
+        {presets.map(({ label, seconds, budget }) => (
+          <RadioGroupItem
+            key={label}
+            value={label}
+            label={label}
             className="pick"
-            aria-pressed={
-              config.seconds === seconds && config.budget === budget
+            description={
+              (seconds < 60 ? seconds + " sec" : seconds / 60 + " min") +
+              " · $" +
+              budget.toFixed(2)
             }
-            onClick={() => change({ seconds, budget })}
-          >
-            <span>{title}</span>
-            <small>
-              {seconds < 60 ? seconds + " sec" : seconds / 60 + " min"} · $
-              {budget.toFixed(2)}
-            </small>
-          </button>
+          />
         ))}
-      </div>
+      </RadioGroup>
       <div className="limits">
         {(
           [
@@ -403,13 +431,15 @@ export function Limits({
         ).map(([key, label, min, max, step]) => (
           <label key={key}>
             {label}
-            <input
+            <Field
               type="number"
               min={min}
               max={max}
               step={step}
-              value={Number.isFinite(config[key]) ? config[key] : ""}
-              onChange={(e) => change({ [key]: e.target.valueAsNumber })}
+              value={Number.isFinite(config[key]) ? String(config[key]) : ""}
+              onChange={(value) =>
+                change({ [key]: value === "" ? NaN : Number(value) })
+              }
             />
           </label>
         ))}
@@ -417,9 +447,15 @@ export function Limits({
       <div className="runtime">
         <span>Estimated time available</span>
         <strong>
-          {Number.isFinite(duration) && duration > 0
-            ? time(duration * 60000)
-            : "—"}
+          {Number.isFinite(duration) && duration > 0 ? (
+            <DigitSwap
+              value={time(duration * 60000)}
+              duration={0.25}
+              stagger={0}
+            />
+          ) : (
+            "—"
+          )}
         </strong>
       </div>
       <p className="muted">
@@ -506,10 +542,10 @@ export function Personal({
               : "None saved"}
           </p>
         </div>
-        <button type="button" onClick={edit}>
+        <Button type="button" onClick={edit}>
           <Eye />
           {profile.available.length ? "Edit details" : "Add details"}
-        </button>
+        </Button>
       </div>
       <p className="muted">
         Save optional verification details in your OS credential store. You
@@ -527,9 +563,9 @@ export function ProfileButton({
   profile: ProfileSummary;
 }) {
   return (
-    <button className="profile-action" onClick={open}>
+    <Button className="profile-action" onClick={open}>
       <Mic2 />
       {profile.identity.assistant} · Edit profile
-    </button>
+    </Button>
   );
 }
