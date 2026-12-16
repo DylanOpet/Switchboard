@@ -17,6 +17,7 @@
     "package": "node scripts/tauri.cjs build",
     "test:browser": "node tests/preview.mjs && node tests/summary.mjs",
     "test:setup": "node tests/setup.mjs",
+    "test:voices": "node tests/voices.mjs",
     "test:bundle": "node tests/bundle.mjs",
     "privacy": "node scripts/privacy.mjs",
     "notices": "node scripts/notices.mjs",

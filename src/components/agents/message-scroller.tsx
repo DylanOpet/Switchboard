@@ -255,8 +255,19 @@ export function MessageScroller({
     const messages = Array.from(
       content.querySelectorAll<HTMLElement>('[data-slot="message"]'),
     );
+    // Keep rail targets large enough for pointer and touch use. Long
+    // conversations get evenly spaced landmarks including first and last.
+    const capacity = Math.max(2, Math.floor((viewport.clientHeight - 24) / 26));
+    const stride = messages.length > capacity
+      ? (messages.length - 1) / (capacity - 1)
+      : 1;
+    const landmarks = Array.from(
+      { length: Math.min(capacity, messages.length) },
+      (_, index) => Math.round(index * stride),
+    );
     const targets = new Map<string, HTMLElement>();
-    const nextItems = messages.map((message, index) => {
+    const nextItems = landmarks.map((index) => {
+      const message = messages[index];
       let id = railIdRef.current.get(message);
       if (!id) {
         railIdCounterRef.current += 1;
@@ -546,7 +557,7 @@ export function MessageScroller({
           onItemSelect={scrollToRailItem}
           previewSide="before"
           highlightActive
-          itemSize={14}
+          itemSize={26}
           className="h-full min-h-0 overflow-hidden"
           previewContainerClassName="right-8 left-3"
           previewClassName="mr-1 w-64 max-w-full [&_[data-slot=preview-rail-card]]:h-20 [&_[data-slot=preview-rail-card]]:overflow-hidden [&_[data-slot=preview-rail-card]]:p-3 [&_[data-slot=preview-rail-title]]:line-clamp-1 [&_[data-slot=preview-rail-title]]:text-xs [&_[data-slot=preview-rail-title]]:leading-4 [&_[data-slot=preview-rail-description]]:line-clamp-2 [&_[data-slot=preview-rail-description]]:text-xs [&_[data-slot=preview-rail-description]]:leading-4"

@@ -5,6 +5,7 @@ import {
   Square,
   ArrowRightLeft,
   PhoneOff,
+  Phone,
   Grip,
   MessagesSquare,
   X,
@@ -26,7 +27,7 @@ import {
 import { Lines, TurnActivity } from "./Transcript";
 import { PromptInput } from "@/components/agents/prompt-input";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
-import { VoiceOrb } from "@/components/agents/voice-orb";
+import { Loader } from "@/components/motion/loader";
 import {
   DynamicIsland,
   DynamicIslandView,
@@ -312,6 +313,7 @@ function Tools({
                   />
                 ) : (
                   <Field
+                    type="tel"
                     value={target}
                     aria-label="Transfer destination"
                     onChange={(next) => {
@@ -397,7 +399,6 @@ const Waiting = memo(function Waiting({
   call: Call | null;
   live: boolean;
 }) {
-  const [orbError, setOrbError] = useState(false);
   const active = busy(call);
   const message =
     call?.phase === "dialing"
@@ -409,18 +410,15 @@ const Waiting = memo(function Waiting({
           : "Waiting for speech…";
   return (
     <div className="empty empty-transcript flex-1">
-      {!orbError && (!call || active) ? (
-        <VoiceOrb
-          className="call-orb"
-          active={active}
-          activity={(call?.levels.at(-1)?.[0] ?? 0) / 100}
-          colors={["#3989db", "#acecff", "#126a5a"]}
-          speed={0.72}
-          onError={() => setOrbError(true)}
-        />
-      ) : (
-        <MessagesSquare size={30} />
-      )}
+      <div aria-hidden="true" className="call-waiting-symbol">
+        {active ? (
+          <Loader variant="dot-matrix" size={44} className="text-inherit" />
+        ) : call ? (
+          <MessagesSquare size={30} />
+        ) : (
+          <Phone size={30} />
+        )}
+      </div>
       <h3>
         {active ? (
           <ThinkingShimmer>{message}</ThinkingShimmer>
@@ -520,11 +518,9 @@ export function Monitor({
             stagger={0}
           />
         </time>
-        <span className={"estimate" + (draft.live ? "" : " demo-label")}>
-          {draft.live
-            ? money(call?.estimate ?? 0) + " est."
-            : "Free simulation"}
-        </span>
+        {draft.live && (
+          <span className="estimate">{money(call?.estimate ?? 0)} est.</span>
+        )}
       </div>
       <Scope call={call} />
       {done ? (
@@ -535,17 +531,22 @@ export function Monitor({
           </Button>
           <Button
             className="ml-auto"
+            saved={call.saved}
+            savedText="Transcript saved"
+            statefulIcon={<Save />}
+            statefulIconPosition="start"
             onClick={save}
             disabled={call.saved || !call.lines.length}
           >
-            <Save />
-            {call.saved ? "Transcript saved" : "Save transcript"}
+            Save transcript
           </Button>
         </div>
       ) : (
         <Tools call={call} send={send} settings={allowlist} />
       )}
-      {(call?.notice || done || call?.capturing) && (
+      {(done && !call.live && call.reason === "Simulation complete"
+        ? /recording|database/i.test(call.notice)
+        : call?.notice || done || call?.capturing) && (
         <div
           className={
             "notice " +

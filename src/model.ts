@@ -5,6 +5,7 @@ export type Config = {
   caller: string;
   verified: boolean;
   allowlist: string[];
+  allowlistNames?: Record<string, string>;
   seconds: number;
   budget: number;
   carrierRate: number;
@@ -14,6 +15,7 @@ export const defaults: Config = {
   caller: "",
   verified: false,
   allowlist: [],
+  allowlistNames: {},
   seconds: 300,
   budget: 1,
   carrierRate: 0,
@@ -37,7 +39,7 @@ export const voices = [
   "Vesper",
   "Delta",
   "Cinder",
-];
+] as const;
 export const fieldLabels = {
   fullName: "Full name",
   birthDate: "Date of birth",

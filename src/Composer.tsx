@@ -101,7 +101,9 @@ export function Composer({
             ) : allowed ? (
               <span className="safe">
                 <Approved />
-                Allowed number
+                {config.allowlistNames?.[dest]
+                  ? `Allowed · ${config.allowlistNames[dest]}`
+                  : "Allowed number"}
               </span>
             ) : (
               <Button type="button" className="link-button" onClick={allow}>

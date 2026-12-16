@@ -86,11 +86,38 @@ fn credential_status() -> vault::Status {
     vault::status()
 }
 #[tauri::command]
-fn credential(state: State<Shared>, slot: String, clear: bool) -> Result<()> {
+fn stage_paste(
+    state: State<Shared>,
+    pastes: State<Arc<vault::Pastes>>,
+    slot: String,
+) -> Result<String> {
+    lock(&state).available()?;
+    let id = pastes.copy(&slot)?;
+    let pending = Arc::clone(&pastes);
+    let expires = id.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(vault::PASTE_LIFETIME).await;
+        let _ = pending.take(&slot, &expires);
+    });
+    Ok(id)
+}
+#[tauri::command]
+fn discard_paste(pastes: State<Arc<vault::Pastes>>, slot: String, id: String) {
+    let _ = pastes.take(&slot, &id);
+}
+#[tauri::command]
+fn credential(
+    state: State<Shared>,
+    pastes: State<Arc<vault::Pastes>>,
+    slot: String,
+    clear: bool,
+    paste: Option<String>,
+) -> Result<()> {
     let mut g = lock(&state);
     g.available()?;
+    let staged = paste.map(|id| pastes.take(&slot, &id)).transpose()?;
     g.credentials_changing(&slot)?;
-    vault::update(&slot, clear)
+    vault::update(&slot, clear, staged)
 }
 #[tauri::command]
 async fn check_connection(state: State<'_, Shared>, service: Service) -> Result<Check> {
@@ -366,6 +393,7 @@ fn main() {
         builder
     };
     let app = builder
+        .manage(Arc::new(vault::Pastes::default()))
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.unminimize();
@@ -417,6 +445,8 @@ fn main() {
             configure,
             credentials,
             credential,
+            stage_paste,
+            discard_paste,
             validate,
             review,
             authorize,

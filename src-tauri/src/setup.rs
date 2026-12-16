@@ -15,8 +15,14 @@ pub enum Step {
     #[default]
     Welcome,
     Assistant,
+    Owner,
+    Greeting,
     Openai,
     Telnyx,
+    Sip,
+    Security,
+    Outbound,
+    CallerId,
     Limits,
     Privacy,
     Review,
@@ -107,6 +113,14 @@ pub fn guide(page: &str) -> Result<&'static str> {
         "openaiKeys" => Ok("https://platform.openai.com/api-keys"),
         "openaiBilling" => Ok("https://platform.openai.com/settings/organization/billing/overview"),
         "telnyx" => Ok("https://portal.telnyx.com/"),
+        "telnyxVerifiedNumbers" => Ok("https://portal.telnyx.com/#/numbers/verified-numbers"),
+        "telnyxLevels" => Ok("https://portal.telnyx.com/#/account/account-levels"),
+        "telnyxVerification" => {
+            Ok("https://support.telnyx.com/en/articles/1130595-account-verification")
+        }
+        "telnyxSecurity" => Ok("https://support.telnyx.com/en/articles/4404575-tls-and-srtp"),
+        "telnyxOutbound" => Ok("https://support.telnyx.com/en/articles/4404448-sip-connection-inbound-outbound-settings"),
+        "telnyxProfiles" => Ok("https://portal.telnyx.com/#/outbound-profiles"),
         "telnyxNumbers" => Ok("https://portal.telnyx.com/#/voice/my-numbers"),
         "telnyxConnections" => Ok("https://portal.telnyx.com/#/voice/connections"),
         "sipDocs" => Ok("https://developers.openai.com/api/docs/guides/voice-sip"),
@@ -136,8 +150,14 @@ mod tests {
         );
         for id in [
             "assistant",
+            "owner",
+            "greeting",
             "openai",
             "telnyx",
+            "sip",
+            "security",
+            "outbound",
+            "callerId",
             "limits",
             "privacy",
             "review",
@@ -161,15 +181,24 @@ mod tests {
             "telnyx",
             "sipDocs",
             "telnyxDocs",
+            "telnyxVerification",
+            "telnyxSecurity",
+            "telnyxOutbound",
             "profiles",
         ] {
             let url = guide(page).unwrap();
             assert!(url.starts_with("https://"));
             assert!(!url.contains(['?', '#', '@']));
         }
-        for page in ["telnyxNumbers", "telnyxConnections"] {
+        for (page, path) in [
+            ("telnyxNumbers", "voice/my-numbers"),
+            ("telnyxConnections", "voice/connections"),
+            ("telnyxProfiles", "outbound-profiles"),
+            ("telnyxVerifiedNumbers", "numbers/verified-numbers"),
+            ("telnyxLevels", "account/account-levels"),
+        ] {
             let url = guide(page).unwrap();
-            assert!(url.starts_with("https://portal.telnyx.com/#/voice/"));
+            assert_eq!(url, format!("https://portal.telnyx.com/#/{path}"));
             assert!(!url.contains(['?', '@']));
         }
         for page in [

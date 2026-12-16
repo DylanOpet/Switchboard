@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   Message,
   MessageContent,
@@ -13,7 +13,30 @@ import {
   MessageBubbleContent,
 } from "@/components/agents/message-bubble";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
+import { StreamingResponse } from "@/components/agents/streaming-response";
+import { Bot, Phone } from "lucide-react";
 import { time, type Line } from "./model";
+import "./transcript.css";
+
+// Keep every received character immediately available. Only its appearance
+// fades in, so a large incoming delta never holds up the live transcript.
+function StreamingWords({ text }: { text: string }) {
+  const previous = useRef("");
+  const prefix = text.startsWith(previous.current)
+    ? previous.current.length
+    : 0;
+  useLayoutEffect(() => {
+    previous.current = text;
+  }, [text]);
+  return (
+    <>
+      {text.slice(0, prefix)}
+      <span key={text} className="transcript-new-text">
+        {text.slice(prefix)}
+      </span>
+    </>
+  );
+}
 
 export function follows(previous: Line | undefined, next: Line | undefined) {
   return (
@@ -34,8 +57,8 @@ export const Utterance = memo(function Utterance({
   id,
   located,
   continuation,
-  tail,
   animate,
+  live,
   children,
 }: {
   role: Line["role"];
@@ -46,9 +69,10 @@ export const Utterance = memo(function Utterance({
   continuation: boolean;
   tail: boolean;
   animate?: boolean;
+  live?: boolean;
   children: ReactNode;
 }) {
-  const outgoing = role === "Assistant";
+  const outgoing = role !== "Remote";
   const speaker =
     role === "Remote"
       ? name || "Remote"
@@ -67,6 +91,8 @@ export const Utterance = memo(function Utterance({
     >
       <MessageContent className="gap-0">
         <MessageHeader className="speaker">
+          {role === "Assistant" && <Bot aria-hidden="true" />}
+          {role === "Remote" && <Phone aria-hidden="true" />}
           <strong>{speaker}</strong>
           <time>{time(ms)}</time>
           {role === "Operator" && (
@@ -78,20 +104,27 @@ export const Utterance = memo(function Utterance({
           )}
         </MessageHeader>
         <MessageBubble
-          variant={outgoing ? "solid" : "soft"}
+          variant={role === "Assistant" ? "solid" : "soft"}
           animateIn={animate}
         >
           <MessageBubbleContent className="bubble max-w-full">
-            {role !== "Operator" && tail && (
-              <svg
-                className="bubble-tail"
-                aria-hidden="true"
-                viewBox="0 0 18 18"
+            {live && role === "Remote" ? (
+              <StreamingResponse
+                status="complete"
+                announce={false}
+                showActions={false}
+                className="transcript-stream"
+                contentClassName="transcript-stream-text"
               >
-                <path d="M7 0C7 9 6 14 0 17.5Q9 18 14.5 13L18 5V0Z" />
-              </svg>
+                {typeof children === "string" ? (
+                  <StreamingWords text={children} />
+                ) : (
+                  children
+                )}
+              </StreamingResponse>
+            ) : (
+              children
             )}
-            {children}
           </MessageBubbleContent>
         </MessageBubble>
       </MessageContent>
@@ -126,7 +159,13 @@ export function Lines({ lines, scroll }: { lines: Line[]; scroll: boolean }) {
       viewportProps={{ tabIndex: 0 }}
       followOutput={scroll}
       label="Call transcript"
-      labels={{ jumpToLatest: "Jump to latest speech" }}
+      labels={{
+        jumpToLatest: "Jump to latest speech",
+        goToUser: "Go to message {index} of {total}",
+        goToAssistant: "Go to message {index} of {total}",
+      }}
+      navigation="rail"
+      navigationLabel="Navigate conversation"
     >
       <MessageGroup className="live-turns" spacing="default">
         {lines.map((l, i) => (
@@ -137,6 +176,7 @@ export function Lines({ lines, scroll }: { lines: Line[]; scroll: boolean }) {
             continuation={follows(lines[i - 1], l)}
             tail={!follows(l, lines[i + 1])}
             animate={i === lines.length - 1}
+            live
           >
             {l.text}
           </Utterance>

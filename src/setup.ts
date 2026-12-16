@@ -1,16 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, initial, native, type Config, type Draft } from "./model";
 
-export const steps = [
+export const assistantSteps = ["assistant", "owner", "greeting"] as const;
+export type AssistantStep = (typeof assistantSteps)[number];
+export const telnyxSteps = [
+  "telnyx",
+  "sip",
+  "security",
+  "outbound",
+  "callerId",
+] as const;
+export type TelnyxStep = (typeof telnyxSteps)[number];
+export function isTelnyxStep(step: string): step is TelnyxStep {
+  return telnyxSteps.some((id) => id === step);
+}
+const finalSteps = ["limits", "privacy", "review"] as const;
+// Save the page within each section while keeping the same six setup tabs.
+export const setupTabs = [
   "welcome",
   "assistant",
   "openai",
   "telnyx",
-  "limits",
-  "privacy",
-  "review",
+  ...finalSteps,
+] as const;
+export const steps = [
+  "welcome",
+  ...assistantSteps,
+  "openai",
+  ...telnyxSteps,
+  ...finalSteps,
 ] as const;
 export type Step = (typeof steps)[number];
+export function setupTab(step: Step): (typeof setupTabs)[number] {
+  if (isTelnyxStep(step)) return "telnyx";
+  return step === "owner" || step === "greeting" ? "assistant" : step;
+}
 export type Prefs = {
   version: 1;
   step: Step;
@@ -158,7 +182,7 @@ export function useConnections() {
       gate.current = false;
     }
   }
-  async function change(slot: Slot, clear: boolean) {
+  async function change(slot: Slot, clear: boolean, paste?: string) {
     if (gate.current || !native) return;
     gate.current = true;
     setPending(slot);
@@ -169,7 +193,7 @@ export function useConnections() {
       [slot === "openai" ? "openai" : "sip"]: undefined,
     }));
     try {
-      await api("credential", { slot, clear });
+      await api("credential", { slot, clear, ...(paste ? { paste } : {}) });
     } catch (error) {
       slotError((e) => ({ ...e, [slot]: String(error) }));
     } finally {
@@ -200,6 +224,14 @@ export const guideUrls = {
   openaiBilling:
     "https://platform.openai.com/settings/organization/billing/overview",
   telnyx: "https://portal.telnyx.com/",
+  telnyxVerifiedNumbers: "https://portal.telnyx.com/#/numbers/verified-numbers",
+  telnyxLevels: "https://portal.telnyx.com/#/account/account-levels",
+  telnyxVerification:
+    "https://support.telnyx.com/en/articles/1130595-account-verification",
+  telnyxSecurity: "https://support.telnyx.com/en/articles/4404575-tls-and-srtp",
+  telnyxOutbound:
+    "https://support.telnyx.com/en/articles/4404448-sip-connection-inbound-outbound-settings",
+  telnyxProfiles: "https://portal.telnyx.com/#/outbound-profiles",
   telnyxConnections: "https://portal.telnyx.com/#/voice/connections",
   telnyxNumbers: "https://portal.telnyx.com/#/voice/my-numbers",
   sipDocs: "https://developers.openai.com/api/docs/guides/voice-sip",

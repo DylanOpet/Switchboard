@@ -1,23 +1,26 @@
-import { useEffect, useRef } from "react";
-import { useReducedMotion } from "motion/react";
+import { useEffect, useRef, type RefObject } from "react";
+import { useIsPresent, useReducedMotion } from "motion/react";
 
-// Stylized envelopes for the example exchange only. The call monitor reads
-// session audio levels independently and never uses this illustration.
+// Setup illustration. Only a playing voice sample contributes audio levels.
+// The live call monitor is independent of this canvas.
 function draw(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   t: number,
   solo: boolean,
+  level: number,
 ) {
   const smooth = (a: number) =>
     1 - Math.pow(1 - Math.min(1, Math.max(0, a)), 4);
   const reveal = smooth(t / 1.12);
   const drift = t < 5 ? 1 - Math.pow(1 - t / 5, 2.5) : 1;
-  const f = drift * 3.6;
+  // Keep phase continuous. Restarting the reveal on a timer would flash a
+  // blank canvas at the join and every time the selected voice changed.
+  const f = solo ? t * 0.84 + 0.48 * Math.sin(t * 0.91) : drift * 3.6;
   ctx.clearRect(0, 0, w, h);
   const mid = h / 2;
-  const scale = Math.min(w * 0.21, h * 0.5);
+  const scale = Math.min(w * 0.21, h * 0.5) * (solo ? 0.78 + 0.22 * level : 1);
   const res = Math.min(720, Math.ceil(w * 0.9));
   const layers = solo ? 27 : 43;
   const sample = new Float32Array(res + 1);
@@ -95,59 +98,79 @@ function draw(
 }
 export function VoicePrint({
   solo = false,
-  voice = "",
+  analyser,
+  paused = false,
 }: {
   solo?: boolean;
-  voice?: string;
+  analyser?: RefObject<AnalyserNode | null>;
+  paused?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduce = useReducedMotion();
+  const present = useIsPresent();
+  const elapsed = useRef(0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const ctx = el.getContext("2d");
     if (!ctx) return;
+    if (paused) elapsed.current = Math.max(elapsed.current, 1.12);
     let frame = 0;
-    let start = performance.now(),
-      prev = -100;
+    let prev = performance.now();
+    let level = 0;
+    const pcm = new Float32Array(512);
+    function render() {
+      if (!el || !ctx || !el.clientWidth || !el.clientHeight) return;
+      const meter = analyser?.current;
+      let power = 0;
+      if (meter && !reduce && !paused) {
+        meter.getFloatTimeDomainData(pcm);
+        for (const x of pcm) power += x * x;
+      }
+      const target = Math.min(1, Math.sqrt(power / pcm.length) * 6);
+      level += (target - level) * (target > level ? 0.55 : 0.16);
+      draw(
+        ctx,
+        el.clientWidth,
+        el.clientHeight,
+        reduce ? 5 : elapsed.current,
+        solo,
+        level,
+      );
+    }
     function size() {
       if (!el || !ctx) return;
       const d = Math.min(2, window.devicePixelRatio || 1);
       el.width = Math.round(el.clientWidth * d);
       el.height = Math.round(el.clientHeight * d);
       ctx.setTransform(d, 0, 0, d, 0, 0);
-      draw(
-        ctx,
-        el.clientWidth,
-        el.clientHeight,
-        reduce ? 5 : Math.min(5, (performance.now() - start) / 1000),
-        solo,
-      );
+      render();
     }
     const resize = new ResizeObserver(size);
     resize.observe(el);
     function tick(now: number) {
-      if (!el || !ctx) return;
-      const t = (now - start) * 0.001;
-      if (now - prev > 27 || t >= 5) {
-        draw(ctx, el.clientWidth, el.clientHeight, t, solo);
+      if (now - prev >= 30) {
+        elapsed.current += (now - prev) / 1000;
+        render();
         prev = now;
       }
-      if (t < 5) frame = requestAnimationFrame(tick);
+      if (solo || elapsed.current < 5) frame = requestAnimationFrame(tick);
     }
-    function replay() {
-      if (reduce) return;
+    function sync() {
       cancelAnimationFrame(frame);
-      start = performance.now();
+      if (document.hidden || reduce || paused || !present) return;
+      prev = performance.now();
       frame = requestAnimationFrame(tick);
     }
     size();
-    replay();
+    sync();
+    document.addEventListener("visibilitychange", sync);
     return () => {
       resize.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       cancelAnimationFrame(frame);
     };
-  }, [reduce, solo, voice]);
+  }, [reduce, solo, analyser, present, paused]);
   return (
     <canvas
       className={"voiceprint" + (solo ? " single" : "")}

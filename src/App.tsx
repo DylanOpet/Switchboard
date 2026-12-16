@@ -42,11 +42,9 @@ import { Settings } from "./Settings";
 import { Profile } from "./Profile";
 import { scenarioDraft, scenarioFor, type Scenario } from "./recap";
 import { Summary } from "./CallSummary";
+import { Guide } from "./Guide";
 
 // Keep the active call console and its safety controls in the entry bundle.
-const Guide = lazy(() =>
-  import("./Guide").then(({ Guide }) => ({ default: Guide })),
-);
 const History = lazy(() =>
   import("./History").then(({ History }) => ({ default: History })),
 );
@@ -66,7 +64,11 @@ export default function App() {
     [history, showHistory] = useState(false),
     [version, refresh] = useState(0);
   const [review, showReview] = useState<Review | null>(null),
-    [detail, showDetail] = useState<{ row: Row; lines: Line[] } | null>(null);
+    [detail, showDetail] = useState<{
+      row: Row;
+      lines: Line[];
+      requestSave?: boolean;
+    } | null>(null);
   const [error, fail] = useState(""),
     [pending, wait] = useState(false),
     [ready, setReady] = useState(false);
@@ -292,10 +294,11 @@ export default function App() {
     wait(false);
     inFlight.current = false;
   }
-  function open(row: Row) {
+  function open(row: Row, requestSave = false) {
     attempt(async () =>
       showDetail({
         row,
+        requestSave,
         lines:
           row.id === call?.id
             ? call.lines
@@ -356,14 +359,7 @@ export default function App() {
     );
   if (guide && !active)
     return (
-      <Suspense
-        fallback={
-          <div className="startup">
-            <Wordmark />
-            <Loader label="Opening setup" variant="bars" size={20} />
-          </div>
-        }
-      >
+      <>
         <Guide
           prefs={prefs}
           start={guide}
@@ -383,7 +379,7 @@ export default function App() {
           </Problem>
         )}
         {profileDialog}
-      </Suspense>
+      </>
     );
   return (
     <div className="shell">
@@ -473,7 +469,7 @@ export default function App() {
             allowlist={config.allowlist.filter((n) => n !== config.caller)}
             send={send}
             summary={() => call && open(call)}
-            save={() => call && open(call)}
+            save={() => call && open(call, true)}
           />
         </div>
       )}

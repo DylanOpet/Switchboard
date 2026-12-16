@@ -4,6 +4,26 @@ import { MorphingModal } from "@/components/motion/morphing-modal";
 import { Checkbox } from "@/components/motion/checkbox";
 import { X } from "lucide-react";
 
+export function EmptyState({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="empty-state-content">
+      <span className="empty-state-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <strong>{title}</strong>
+      <p className="muted">{children}</p>
+    </div>
+  );
+}
+
 export function Wordmark() {
   return (
     <div className="wordmark">

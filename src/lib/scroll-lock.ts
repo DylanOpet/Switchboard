@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 export interface ScrollLockOptions {
   /**
@@ -64,7 +64,7 @@ export function lockScroll(options: ScrollLockOptions = {}) {
 
 /** Locks page scroll while `locked` is true. */
 export function useScrollLock(locked: boolean, { fixed = false }: ScrollLockOptions = {}) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!locked) return;
     return lockScroll({ fixed });
   }, [locked, fixed]);

@@ -121,6 +121,7 @@ button.next-setup {
 .guide-bar button {
   margin-left: auto;
 }
+.guide:not(.welcome) .guide-bar button.text-action { min-width: 122px; justify-content: flex-end; }
 button.text-action,
 button.link-button {
   background: transparent;
@@ -323,6 +324,120 @@ button.link-button {
 .guide-form {
   min-width: 0;
 }
+.setup-pages,
+.setup-pages > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setup-pages > span > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.setup-pages button.text-action {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  min-height: 32px;
+  font-weight: 500;
+}
+.setup-pages button[aria-current] {
+  color: var(--accent);
+}
+.carrier-stage {
+  align-items: center;
+}
+.carrier-stage .guide-form {
+  gap: 20px;
+}
+.carrier-copy {
+  display: grid;
+  gap: 6px;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.carrier-copy :is(h2, strong) {
+  color: var(--text);
+}
+.carrier-help {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  padding-top: 12px;
+}
+.carrier-help summary {
+  cursor: pointer;
+  color: var(--secondary);
+  font-weight: 500;
+}
+.carrier-help summary::marker {
+  color: var(--muted);
+}
+.carrier-help p {
+  margin-block: 8px;
+  text-wrap: pretty;
+}
+.carrier-stage .guide-link button, .carrier-stage .text-action {
+  font-size: 13px;
+}
+.carrier-route {
+  display: grid;
+  gap: 12px;
+}
+.carrier-route li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+  gap: 8px;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.carrier-route li > svg {
+  color: var(--mint);
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+.carrier-route strong {
+  font-weight: 550;
+  color: var(--text);
+}
+.carrier-review {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.carrier-review:empty {
+  display: none;
+}
+.carrier-route .carrier-copy {
+  gap: 4px;
+}
+.carrier-stage .setup-pages,
+.carrier-stage .setup-pages > span {
+  gap: 6px;
+}
+.carrier-stage .setup-pages {
+  flex-wrap: wrap;
+}
+.carrier-stage .setup-pages > span > svg {
+  width: 12px;
+}
+@media (max-width: 1060px) {
+  .carrier-stage .setup-pages,
+  .carrier-stage .setup-pages > span {
+    gap: 4px;
+  }
+  .carrier-stage .setup-pages button.text-action {
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .setup-pages, .setup-pages > span { gap: 4px; }
+  .setup-pages button.text-action { font-size: 12px; }
+}
 .step-no {
   color: var(--accent);
   font: 13px var(--mono);
@@ -339,48 +454,20 @@ button.link-button {
   letter-spacing: -0.01em;
   text-wrap: pretty;
 }
-.voice-sample {
-  height: clamp(100px, 16vh, 168px);
-  margin: 18px -16px 8px;
-}
-.stage-intro p.quote {
-  border-left: 2px solid var(--accent);
-  font-size: clamp(16px, 1.45vw, 22px);
-  color: #f5f5f7;
-  line-height: 1.45;
-  padding: 0 0 0 16px;
-  overflow-wrap: anywhere;
-  letter-spacing: -0.02em;
-}
-.aside-hint,
 .form-note {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   line-height: 1.55;
-}
-.aside-hint {
-  border-top: 1px solid var(--line);
-  padding-top: 22px;
-  margin-top: 28px;
-  color: #c1c4ca;
-  font-size: 14px;
-}
-.form-note {
   font-size: 13px;
   color: var(--muted);
 }
-.aside-hint svg,
-.form-note svg,
-.personal-line > svg {
+.form-note svg {
   width: 18px;
   height: 18px;
   flex: none;
   margin-top: 2px;
   stroke-width: 1.7;
-}
-.aside-hint svg,
-.form-note svg {
   color: var(--mint);
 }
 .guide-footer {
@@ -431,51 +518,7 @@ button.link-button {
 .stage-problem button {
   color: #fff;
 }
-.instructions {
-  margin-top: 16px;
-}
-.guide-accordion {
-  margin-top: 14px;
-}
-.guide-item {
-  background: var(--soft);
-}
-.guide-item .guide-trigger {
-  cursor: pointer;
-  min-height: 0;
-  padding: 12px 14px;
-  gap: 10px;
-  line-height: 1.4;
-}
-.guide-item .guide-trigger:hover:enabled {
-  background: var(--raised);
-}
-.guide-item .guide-index {
-  font: 13px var(--mono);
-  color: var(--muted);
-  width: 18px;
-  height: 20px;
-}
-.guide-item .guide-trigger[aria-expanded="true"] .guide-index {
-  color: var(--accent);
-}
-.guide-item .guide-title {
-  font-size: 14px;
-  color: var(--text);
-  white-space: normal;
-}
-.guide-item .guide-panel > div {
-  padding: 0 18px 14px 42px;
-}
-.guide-item .guide-explanation {
-  font-size: 14px;
-  line-height: 1.58;
-  color: var(--secondary);
-}
-.guide-explanation b {
-  font-weight: 550;
-  color: var(--text);
-}
+.instructions .portal-actions { margin-top: 12px; }
 .guide-link {
   display: inline-block;
   max-width: 100%;
@@ -574,11 +617,11 @@ button.link-button {
 .pick:has(:disabled) {
   cursor: default;
 }
-.pick:hover:has(:enabled) {
+:where(.pair-choices, .presets) .pick:hover:has(:enabled) {
   background: var(--raised);
 }
-label.pick:has([aria-checked="true"]),
-label.pick:has([aria-checked="true"]):hover {
+:where(.pair-choices, .presets) label.pick:has([aria-checked="true"]),
+:where(.pair-choices, .presets) label.pick:has([aria-checked="true"]):hover {
   border-color: var(--accent);
   background: var(--tint);
 }
@@ -619,8 +662,8 @@ label.pick:has([aria-checked="true"]):hover {
   margin: 0;
 }
 .presets label.pick {
-  padding: 13px;
-  gap: 6px;
+  padding: 12px;
+  gap: 4px;
 }
 .presets .pick > span > span:last-child {
   font: 12px/1.4 var(--mono);
@@ -639,74 +682,81 @@ label.pick:has([aria-checked="true"]):hover {
   font-weight: 550;
   color: var(--mint);
 }
-.slot-row,
-.personal-line {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 0;
+.credential-label, .credential-buttons {
+  display:flex;
+  align-items:center;
 }
-.slot-list {
-  border-block: 1px solid var(--line);
+.credential-label {
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+  font-size:14px;
 }
-.slot-list > div + div {
-  border-top: 1px solid var(--line);
+.credential-label span { font-size:12px; }
+.credential-entry { position:relative; }
+.credential-entry .sb-field .sb-field-box { height:46px; }
+.credential-entry .sb-input { padding-right:158px; }
+.credential-entry .sb-input:placeholder-shown { padding-right:108px; }
+.credential-entry:has(.remove-confirm) .sb-input { padding-right:210px; }
+.credential-buttons {
+  position:absolute;
+  top:50%;
+  right:7px;
+  transform:translateY(-50%);
+  gap:4px;
 }
-.slot-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--raised);
-  flex: none;
+.credential-buttons .sb-button {
+  height:32px;
+  padding-inline:10px;
+  font-size:13px;
+  gap:6px;
+  border-radius:6px;
 }
-.slot-icon svg {
-  width: 18px;
-  height: 18px;
-  color: var(--secondary);
-  stroke-width: 1.65;
+.credential-buttons button.icon {
+  width:32px;
+  padding:0;
+  background:transparent;
+  border-color:transparent;
 }
-.slot-row strong,
-.personal-line strong,
-.diagnostic-row strong {
-  font-weight: 520;
+.credential-buttons .sb-button svg { width:15px; height:15px; }
+.credential-entry:focus-within .sb-field-box {border-color:var(--accent);}
+.inline-alert {margin-top:6px;}
+.credential-area .result {flex:1 1 190px; font-size:13px;}
+.privacy-choices, .recording-options, .privacy-note {
+  display:grid;
+  gap:12px;
 }
-.slot-row strong + div {
-  font-size: 12px;
-  margin-top: 2px;
+.privacy-note {
+  padding-top:20px;
+  margin-top:24px;
+  border-top:1px solid var(--line);
+  font-size:14px;
+  color:var(--muted);
+  line-height:1.55;
+  max-width:48ch;
 }
-.slot-row button.import,
-.personal-line button,
-.diagnostic-row button {
-  height: 34px;
-  margin-left: auto;
-  padding: 0 12px;
-  gap: 8px;
-  font-size: 13px;
-  flex: none;
+.setup-privacy .guide-form {gap:12px;}
+.setup-openai .guide-form {align-self:center;}
+.guide-form .credential-guidance {font-size:13px;}
+.privacy-card, .approval-note {
+  color:var(--text);
+  background:transparent;
+  border-color:var(--edge);
 }
-.slot-row button svg,
-.personal-line button svg,
-.diagnostic-row button svg {
-  width: 15px;
-  height: 15px;
-}
-.remove-confirm {
-  height: 34px;
-  padding-inline: 8px;
-  font-size: 12px;
-}
-.inline-alert {
-  padding-bottom: 8px;
-}
-.personal-line {
-  border-block: 1px solid var(--line);
-}
-.personal-line > svg {
-  color: var(--mint);
-  margin: 0;
-}
+.privacy-card[data-selected] {background:var(--tint); border-color:var(--accent); box-shadow:none;}
+.privacy-card [data-slot="card-header"] { column-gap:16px; }
+.privacy-card [data-slot="card-description"] { color:var(--muted); font-size:13px; line-height:1.5; }
+.privacy-card[data-selected] [data-slot="card-description"] {color:var(--secondary);}
+.privacy-card [data-slot="card-action"] .sb-button { height:34px; padding-inline:12px; font-size:13px; }
+.privacy-card .check [role="checkbox"] {width:20px; height:20px; z-index:1;}
+.privacy-card .check {position:static;}
+.privacy-card:has(.check):hover { border-color:var(--accent); }
+.privacy-card:has(:focus-visible) {outline:2px solid var(--accent); outline-offset:3px;}
+.recording-options { padding:4px 12px; gap:6px; }
+.approval-note .form-note {color:var(--secondary);}
+.diagnostic-row strong {font-weight:520;}
+.diagnostic-row button {margin-left:auto; height:34px; padding-inline:12px; font-size:13px; flex:none;}
+.diagnostic-row button svg {width:15px;height:15px;}
 .check-actions {
   display: flex;
   align-items: center;
@@ -881,23 +931,38 @@ dialog:has(.preferences) > section {
   height: 18px;
   stroke-width: 1.65;
 }
-.settings-tabs button > span.absolute {
-  background: var(--hover);
+.settings-tabs button:enabled:hover {
+  background: #29292d;
+}
+.settings-tabs [data-slot="sidebar-menu"] button:not([aria-current]):enabled:hover {
+  background: transparent;
+}
+.settings-tabs .settings-hover-highlight {
+  background: #29292d;
   border-radius: var(--radius);
 }
-.settings-tabs button:enabled:hover {
-  background: var(--raised);
+.settings-tabs button:focus-visible {
+  background: #29292d;
+  border-radius: var(--radius);
 }
+.guide-bar button.text-action,
+.guide-bar button.text-action > span {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.guide-bar button.text-action svg { flex: none; }
+.settings-tabs button[aria-current]:enabled:hover { background: var(--hover); }
 .settings-tabs button[aria-current] {
   color: var(--text);
-  background: none;
+  background: var(--hover);
   font-weight: 500;
 }
 .settings-tabs button[aria-current] svg {
   color: var(--accent);
 }
 .settings-shortcuts {
-  padding: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
   margin-top: auto;
   display: flex;
   flex-direction: column;
@@ -912,16 +977,16 @@ dialog:has(.preferences) > section {
   min-width: 0;
   padding: 20px 24px;
 }
+.settings-body .assistant-settings-card {
+  background: var(--bg);
+  border-color: var(--line);
+  border-radius: 12px;
+  gap: 12px;
+}
+.assistant-settings-card [data-slot="card-description"] { color: var(--muted); }
 .settings-body,
 .settings-body .credential-area {
   gap: 12px;
-}
-.settings-body .slot-row {
-  padding-block: 8px;
-}
-.settings-body .slot-row strong + div {
-  font-size: 13px;
-  margin: 0;
 }
 .settings-body .credential-guidance {
   color: var(--secondary);
@@ -1015,27 +1080,6 @@ dialog {
   .guide-form .check {
     font-size: 13px;
   }
-  .slot-row {
-    padding: 8px 0;
-  }
-  .instructions {
-    margin-top: 6px;
-  }
-  .guide-accordion {
-    margin-top: 4px;
-  }
-  .guide-item .guide-trigger {
-    padding: 5px 12px;
-    min-height: 32px;
-    gap: 8px;
-  }
-  .guide-item .guide-panel > div {
-    padding: 0 12px 8px 38px;
-  }
-  .guide-item .guide-explanation {
-    font-size: 13px;
-    line-height: 1.45;
-  }
   .settings-body {
     padding: 16px 24px;
   }
@@ -1047,9 +1091,6 @@ dialog {
   }
   .hero-actions {
     margin-top: 12px;
-  }
-  .voice-sample {
-    height: 110px;
   }
   .hello h1 {
     font-size: clamp(42px, 5.2vw, 56px);
@@ -1066,8 +1107,8 @@ dialog {
     gap: 40px;
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   }
-  .presets .pick {
-    padding: 10px;
+  .presets label.pick {
+    padding: 10px 8px;
   }
   .presets .pick > span > span:last-child {
     font-size: 11px;
@@ -1101,12 +1142,6 @@ dialog {
   }
   .guide-bar {
     height: 60px;
-  }
-  .voice-sample {
-    display: none;
-  }
-  .quote {
-    margin-top: 14px;
   }
   .footer-safe {
     display: none;
@@ -1244,14 +1279,7 @@ dialog {
   .choice-block .pick {
     padding: 12px;
   }
-  .personal-line,
-  .slot-row {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .personal-line > div {
-    max-width: 60%;
-  }
+  .privacy-card [data-slot="card-header"]:has(.sb-button) {display:flex; flex-direction:column;gap:8px;}
   .preferences {
     display: flex;
     flex-direction: column;
@@ -1293,6 +1321,9 @@ dialog {
     flex-direction: row;
     flex: none;
     margin-top: 0;
+    padding: 0 0 0 8px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
   }
   .settings-tabs button svg {
     display: none;
@@ -1314,9 +1345,6 @@ dialog {
   }
   .guide-footer .step-buttons button {
     font-size: 12px;
-  }
-  .guide .slot-icon {
-    display: none;
   }
   .stage-intro h1 {
     font-size: 26px;
@@ -1463,13 +1491,6 @@ dialog {
   }
   .step-buttons button {
     height: 40px;
-  }
-  .guide .slot-icon {
-    width: 30px;
-    height: 30px;
-  }
-  .guide-form .slot-row {
-    padding: 6px 0;
   }
 }
 @media (max-width: 670px) {

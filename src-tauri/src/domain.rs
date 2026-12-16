@@ -1,7 +1,7 @@
 use crate::profile::{self, Field};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     time::{SystemTime, UNIX_EPOCH},
 };
 use uuid::Uuid;
@@ -62,6 +62,8 @@ pub struct Settings {
     pub caller: String,
     pub verified: bool,
     pub allowlist: Vec<String>,
+    #[serde(default)]
+    pub allowlist_names: BTreeMap<String, String>,
     pub seconds: u32,
     pub budget: f64,
     pub carrier_rate: f64,
@@ -73,6 +75,7 @@ impl Default for Settings {
             caller: String::new(),
             verified: false,
             allowlist: vec![],
+            allowlist_names: BTreeMap::new(),
             seconds: 300,
             budget: 1.,
             carrier_rate: 0.,
@@ -97,6 +100,27 @@ impl Settings {
             .collect::<Result<_>>()?;
         self.allowlist.sort();
         self.allowlist.dedup();
+        if self.allowlist_names.len() > 100 {
+            return Err("Use at most 100 allowed number names.".into());
+        }
+        let mut names = BTreeMap::new();
+        for (raw_number, raw_name) in &self.allowlist_names {
+            let normalized = number(raw_number)?;
+            let name = raw_name.trim();
+            if name.chars().count() > 100 || name.chars().any(char::is_control) {
+                return Err(
+                    "Use a display name of at most 100 characters without control characters."
+                        .into(),
+                );
+            }
+            if !name.is_empty()
+                && self.allowlist.binary_search(&normalized).is_ok()
+                && names.insert(normalized, name.to_string()).is_some()
+            {
+                return Err("Use one display name per allowed number.".into());
+            }
+        }
+        self.allowlist_names = names;
         if !(10..=7200).contains(&self.seconds)
             || !(0.01..=100.).contains(&self.budget)
             || !(0.0..=20.).contains(&self.carrier_rate)

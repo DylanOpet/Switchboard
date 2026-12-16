@@ -18,7 +18,10 @@ Open **Settings → Connections** to manage credentials. In **Settings → Diagn
 | What you see | What to do |
 | --- | --- |
 | Import is disabled | Open the installed desktop app. The browser preview is for sample data only. |
-| Not set | Copy that single value from the correct provider and use its matching import control. |
+| Empty credential field | Copy one value. Paste it into the matching desktop field and select **Import**, or select **Import** directly. Both paths require clipboard access. |
+| Ready to import | Press Enter in the field or select **Import** to save. Use Escape to discard the paste. |
+| Paste expired | Copy and paste again. Pending values expire after 90 seconds or when you leave the form. |
+| Clipboard unavailable | Close other clipboard tools, check system permissions and copy a single plain-text value again. |
 | Vault locked or unavailable | Unlock your OS account or Keychain and allow the trusted app to use it. Reopen Settings. Avoid overwriting stored values while access is blocked. |
 | Replace value | Replace the affected item. Copy a single line without labels, quotes or extra spaces. An OpenAI key belongs only in the OpenAI field. |
 | Stored, but clipboard could not be cleared | Clear the clipboard and any history manually. Check the stored status before importing again. |

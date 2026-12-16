@@ -22,6 +22,7 @@ export interface AnimatedSidebarMenuButtonProps {
   href?: string;
   /** Marks the current page and moves the shared highlight here. Default: false */
   isActive?: boolean;
+  animateHighlight?: boolean;
   /** Expanded state of a submenu this button toggles; also shows a chevron. */
   ariaExpanded?: boolean;
   /** Disables the item. Default: false */
@@ -44,6 +45,7 @@ export function AnimatedSidebarMenuButton({
   badge,
   href,
   isActive = false,
+  animateHighlight = true,
   ariaExpanded,
   disabled = false,
   closeOnSelect,
@@ -80,7 +82,7 @@ export function AnimatedSidebarMenuButton({
 
   const content = (
     <>
-      {isActive ? (
+      {isActive && animateHighlight ? (
         <motion.span
           layoutId={context.layoutId}
           transition={context.reduce ? { duration: 0 } : SPRING_LAYOUT}

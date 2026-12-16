@@ -1,8 +1,9 @@
 import { StatusIcon } from "@/components/motion/status-icon";
-import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
+import { SetupFilm } from "./SetupFilm";
+import { Card, CardContent } from "@/components/motion/card";
 import { ExpandingArrowButton } from "@/components/motion/expanding-arrow-button";
-import { Button, Field, Problem } from "./Controls";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Field, Problem, showSaveSuccess } from "./Controls";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
@@ -10,14 +11,12 @@ import {
   ArrowUpRight,
   PanelsTopLeft,
   LockKeyhole,
-  PhoneOutgoing,
   ShieldCheck,
 } from "lucide-react";
 import {
   api,
   phone,
   native,
-  introduction,
   money,
   time,
   type Config,
@@ -29,23 +28,26 @@ import {
   hasCredentials,
   useCarrierConfig,
   international,
+  isTelnyxStep,
   steps,
+  setupTab,
+  setupTabs,
   testDraft,
   type Step,
   type Prefs,
   type Connection,
 } from "./setup";
 import {
-  Caller,
   Credentials,
   GuideLink,
-  IdentityFields,
   Limits,
   Personal,
   RecordDefaults,
 } from "./SetupFields";
 import { PortalTour } from "./PortalTour";
 import { VoicePrint } from "./VoicePrint";
+import { TelnyxSetup } from "./TelnyxSetup";
+import { AssistantSetup } from "./AssistantSetup";
 
 import { Wordmark } from "./Common";
 
@@ -59,144 +61,29 @@ const labels = [
   "Test call",
 ];
 const intro = {
-  assistant: [
-    "Meet your assistant",
-    "Choose a name and voice. Your public greeting also goes to call screeners and voicemail.",
-  ],
-  openai: [
-    "Connect OpenAI",
-    "Your own OpenAI project gives your assistant a voice. Live calls use your project’s API balance.",
-  ],
-  telnyx: [
-    "Connect Telnyx",
-    "Use a funded Telnyx account and a voice number for outgoing calls.",
-  ],
-  limits: [
-    "Set your limits",
-    "Choose how long a call can run and how much you want to spend. Whichever limit comes first ends the call.",
-  ],
-  privacy: [
-    "Keep control of your data",
-    "Decide what stays on your device and what your assistant can share. Start with as little as you like.",
-  ],
+  openai: ["Connect OpenAI", "Live calls use your project’s API balance."],
+  limits: ["Set your limits", "Choose a time and budget for each call."],
+  privacy: ["Your privacy", "Choose what to share and what to save."],
   review: [
     "Try a call to yourself",
-    "Use a phone you can answer. You’ll see the instructions, destination and estimated cost before authorizing a single call.",
+    "Use a phone you can answer. You’ll review the call before dialing.",
   ],
 };
-const guideContent = {
-  openai: [
-    [
-      "Choose a project",
-      <>
-        In the OpenAI Platform, select the organization and project you want to
-        bill. Confirm API billing is active and the project can access GPT-Live
-        1.1. A ChatGPT subscription is separate.{" "}
-        <GuideLink page="openaiBilling">Check API billing</GuideLink>
-      </>,
-    ],
-    [
-      "Create a project key",
-      <>
-        In API keys, choose <b>Create new secret key</b>. Name it Switchboard.
-        The project must allow model access and Live sessions. Store a secure
-        backup before closing the key dialog.
-      </>,
-    ],
-    [
-      "Import and check",
-      <>
-        Copy the key, then select <b>Import</b> here. Check access to confirm
-        model visibility. A successful check does not verify billing or a phone
-        connection.
-      </>,
-    ],
-  ],
-  telnyx: [
-    [
-      "Prepare your number",
-      <>
-        In Mission Control, complete verification and add funds if needed. In{" "}
-        <b>Numbers → My Numbers</b>, find a voice-enabled number you control. On
-        a trial, verify your receiving mobile separately.
-      </>,
-    ],
-    [
-      "Create a SIP connection",
-      <>
-        In <b>Voice → SIP Trunking</b>, add a connection named Switchboard with
-        Credentials authentication. Copy and import the SIP username and
-        password separately. These are distinct from your portal login.
-      </>,
-    ],
-    [
-      "Secure the line",
-      <>
-        Use TLS on port 5061, SDES-SRTP media and Opus where offered. Some
-        portal options affect inbound calls only. Confirm outbound secure media
-        with your carrier. Leave carrier recording off.{" "}
-        <GuideLink page="telnyxDocs">SIP trunk guide</GuideLink>
-      </>,
-    ],
-    [
-      "Enable outbound calling",
-      <>
-        Create an <b>Outbound Voice Profile</b> and attach the connection. Allow
-        only your destinations, such as the US. Start with one channel and a $5
-        daily cap where supported.{" "}
-        <GuideLink page="profiles">Voice profiles</GuideLink>
-      </>,
-    ],
-    [
-      "Set the caller ID",
-      <>
-        Assign your number to the connection and use that same number as the
-        outbound caller ID. Confirm any destination restrictions. The SIP check
-        validates authentication only. Routing and audio need a supervised test.
-      </>,
-    ],
-  ],
-} satisfies Record<string, [string, ReactNode][]>;
-export function Instructions({ name }: { name: keyof typeof guideContent }) {
-  const [expanded, select] = useState(0);
+
+function OpenAIInstructions() {
   const [tour, show] = useState(false);
   return (
     <div className="instructions">
+      <SetupFilm name="openai" suspended={tour} />
       <div className="portal-actions">
-        <GuideLink page={name === "openai" ? "openaiKeys" : "telnyx"}>
-          {name === "openai" ? "Open API keys" : "Open Mission Control"}
-        </GuideLink>
+        <GuideLink page="openaiKeys">Open API keys</GuideLink>
         <Button className="text-action" onClick={() => show(true)}>
-          <PanelsTopLeft />
-          See examples
+          <PanelsTopLeft /> See examples
         </Button>
       </div>
       {tour && (
-        <PortalTour
-          source={name}
-          start={Math.max(expanded, 0)}
-          close={() => show(false)}
-        />
+        <PortalTour source="openai" start={0} close={() => show(false)} />
       )}
-      <BouncyAccordion
-        className="guide-accordion"
-        value={expanded < 0 ? null : String(expanded)}
-        onValueChange={(id) => select(id === null ? -1 : Number(id))}
-        items={guideContent[name].map(([title, description], index) => ({
-          id: String(index),
-          title,
-          description,
-          icon: index + 1,
-        }))}
-        classNames={{
-          item: "guide-item",
-          trigger: "guide-trigger",
-          icon: "guide-index",
-          title: "guide-title",
-          content: "guide-panel",
-          description: "guide-explanation",
-        }}
-      />
     </div>
   );
 }
@@ -238,7 +125,15 @@ export function Guide({
   const reduce = useReducedMotion();
   const [reverse, backwards] = useState(false);
   const i = steps.indexOf(stage);
+  const tab = setupTab(stage);
+  const tabIndex = setupTabs.indexOf(tab);
+  const personal =
+    stage === "assistant" || stage === "owner" || stage === "greeting";
+  const carrier = isTelnyxStep(stage);
   const blocked = saving || !!connection.pending;
+  const [exitSave, setExitSave] = useState<"idle" | "loading" | "success">(
+    "idle",
+  );
   const patch = (v: Partial<Config>) => {
     fail("");
     set((c) => ({ ...c, ...v }));
@@ -267,7 +162,7 @@ export function Guide({
     },
     {
       label: "Telnyx credentials",
-      step: "telnyx" as const,
+      step: "sip" as const,
       ready:
         hasCredentials(connection.slots, "sip") &&
         checks.sip?.status === "verified",
@@ -275,7 +170,7 @@ export function Guide({
     },
     {
       label: "Caller ID and routing",
-      step: "telnyx" as const,
+      step: "callerId" as const,
       ready: !!line && local.verified,
       detail: "Confirm settings",
     },
@@ -291,8 +186,10 @@ export function Guide({
     wait(true);
     fail("");
     try {
+      if (personal && !identity.assistant.trim())
+        throw Error("Enter an assistant name.");
       if (
-        stage === "assistant" &&
+        personal &&
         JSON.stringify(identity) !== JSON.stringify(profile.identity)
       ) {
         const saved = await api<ProfileSummary>("save_profile", {
@@ -303,10 +200,10 @@ export function Guide({
         updateProfile(saved);
       }
       if (
-        (stage === "telnyx" || stage === "limits") &&
+        (carrier || stage === "limits") &&
         JSON.stringify(local) !== JSON.stringify(config)
       ) {
-        if (stage === "telnyx" && local.caller.trim() && !line)
+        if (stage === "callerId" && local.caller.trim() && !line)
           throw Error(
             "Enter a caller ID with its country code, such as +1 415 555 0100.",
           );
@@ -346,6 +243,10 @@ export function Guide({
         finished: action !== "walk",
       });
       write(updated);
+      if (action === "close" && !welcome) {
+        setExitSave("success");
+        await showSaveSuccess();
+      }
       if (action === "demo") await demo(updated);
       else if (action !== "walk")
         await leave(
@@ -359,6 +260,7 @@ export function Guide({
     } catch (e) {
       fail(String(e).replace(/^Error: /, ""));
     } finally {
+      setExitSave("idle");
       wait(false);
       inFlight.current = false;
     }
@@ -372,7 +274,7 @@ export function Guide({
   }
   const welcome = stage === "welcome";
   const reduced = !!reduce;
-  const title = welcome ? null : intro[stage];
+  const title = welcome || personal || carrier ? null : intro[stage];
   const transition = {
     duration: reduced ? 0 : 0.22,
     ease: [0.22, 1, 0.36, 1] as const,
@@ -385,25 +287,33 @@ export function Guide({
         <Button
           className="text-action"
           disabled={blocked}
-          onClick={() => move(welcome ? "assistant" : stage, "close")}
+          pending={welcome ? undefined : exitSave === "loading"}
+          pendingText="Saving…"
+          saved={welcome ? undefined : exitSave === "success"}
+          savedText="Setup saved"
+          statefulIcon={<ArrowUpRight />}
+          onClick={() => {
+            if (!welcome) setExitSave("loading");
+            void move(welcome ? "assistant" : stage, "close");
+          }}
         >
           {welcome ? "Open console" : "Save and exit"}
-          <ArrowUpRight />
+          {welcome && <ArrowUpRight />}
         </Button>
       </div>
       {!welcome && (
         <div className="step-nav" role="navigation" aria-label="Setup progress">
-          {steps.slice(1).map((id, n) => (
+          {setupTabs.slice(1).map((id, n) => (
             <Button
               type="button"
-              aria-current={stage === id ? "step" : undefined}
+              aria-current={tab === id ? "step" : undefined}
               disabled={blocked}
               key={id}
               onClick={() => move(id)}
             >
               <span>{n + 1}</span>
               {labels[n + 1]}
-              {stage === id && (
+              {tab === id && (
                 <motion.i layoutId="guide-active" transition={transition} />
               )}
             </Button>
@@ -415,7 +325,7 @@ export function Guide({
         ref={scroll}
         tabIndex={-1}
         role="region"
-        aria-label={labels[i]}
+        aria-label={labels[tabIndex]}
       >
         <AnimatePresence mode="wait" initial={false}>
           {welcome ? (
@@ -425,13 +335,9 @@ export function Guide({
               exit={{ opacity: 0, y: reduced ? 0 : -8 }}
               transition={{ duration: reduced ? 0 : 0.17 }}
             >
-              <motion.div
-                layoutId="audio-print"
-                className="hero-figure"
-                transition={transition}
-              >
+              <div className="hero-figure">
                 <VoicePrint />
-              </motion.div>
+              </div>
               <motion.div
                 className="hello"
                 initial={reduced ? false : { opacity: 0, y: 8 }}
@@ -466,194 +372,170 @@ export function Guide({
             </motion.div>
           ) : (
             <motion.div
-              className="guide-stage"
+              className={
+                personal
+                  ? "guide-stage assistant-stage"
+                  : carrier
+                    ? "guide-stage carrier-stage"
+                    : "guide-stage setup-" + stage
+              }
               key={stage}
               initial={{ opacity: 0, x: reduced ? 0 : reverse ? -14 : 14 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0 }}
               transition={transition}
             >
-              <div className="stage-intro">
-                <span className="step-no">Step {i} of 6</span>
-                <h1>{title?.[0]}</h1>
-                <p>{title?.[1]}</p>
-                {stage === "assistant" && (
-                  <>
-                    <motion.div
-                      layoutId="audio-print"
-                      className="voice-sample"
-                      transition={transition}
-                    >
-                      <VoicePrint solo voice={choices.voice} />
-                    </motion.div>
-                    <p className="quote">“{introduction(identity)}”</p>
-                  </>
-                )}
-                {(stage === "openai" || stage === "telnyx") && (
-                  <Instructions name={stage} />
-                )}
-                {stage === "limits" && (
-                  <div className="aside-hint">
-                    <ShieldCheck />
-                    <p>
-                      A 30-minute limit is a ceiling. You pay for usage. Set a
-                      daily spending cap with your carrier for extra protection.
-                    </p>
-                  </div>
-                )}
-                {stage === "privacy" && (
-                  <div className="aside-hint">
-                    <LockKeyhole />
-                    <p>
-                      OpenAI processes your live conversation and Telnyx carries
-                      the call. Local audio recording is optional and requires
-                      separate consent.
-                    </p>
-                  </div>
-                )}
-                {stage === "review" && (
-                  <div className="aside-hint">
-                    <PhoneOutgoing />
-                    <p>
-                      Your assistant will check the sound, repeat a word you say
-                      and hang up. Recording and automatic transfer are off for
-                      this test.
-                    </p>
-                  </div>
-                )}
-              </div>
-              <div className="guide-form">
-                {stage === "assistant" && (
-                  <IdentityFields
-                    identity={identity}
-                    change={edit}
-                    voice={choices.voice}
-                    selectVoice={(voice) => update({ voice })}
-                  />
-                )}
-                {stage === "openai" && (
-                  <>
-                    <div className="form-title">
-                      <h2>OpenAI API key</h2>
-                      <span>GPT-Live 1.1</span>
-                    </div>
-                    <Credentials service="openai" connection={connection} />
-                    <div className="form-note">
-                      <LockKeyhole />
-                      <p>
-                        Your key goes directly from your device to OpenAI.
-                        Switchboard has no account server.
-                      </p>
-                    </div>
-                  </>
-                )}
-                {stage === "telnyx" && (
-                  <>
-                    <div className="form-title">
-                      <h2>SIP connection</h2>
-                      <span>sip.telnyx.com · 5061</span>
-                    </div>
-                    <Credentials service="sip" connection={connection} />
-                    <Caller config={local} change={patch} />
-                  </>
-                )}
-                {stage === "limits" && (
-                  <>
-                    <h2>Call limits</h2>
-                    <Limits config={local} change={patch} />
-                    <div className="form-note">
-                      <ShieldCheck />
-                      <p>
-                        Only approved numbers can receive a call or transfer.
-                        Add your own phone in the last step, or manage the list
-                        in Settings.
-                      </p>
-                    </div>
-                  </>
-                )}
-                {stage === "privacy" && (
-                  <>
-                    <h2>Verification and handoff</h2>
-                    <Personal profile={profile} edit={editProfile} />
-                    <div className="form-divider" />
-                    <h2>Audio and transcripts</h2>
-                    <RecordDefaults prefs={choices} change={update} />
-                  </>
-                )}
-                {stage === "review" && (
-                  <>
-                    <h2>Check your setup</h2>
-                    <div className="readiness">
-                      {readiness.map((s) => (
-                        <Button
-                          key={s.label}
-                          onClick={() => move(s.step)}
-                          disabled={blocked}
-                        >
-                          <span>{s.label}</span>
-                          <span className={s.ready ? "safe" : "next-link"}>
-                            {s.ready ? (
-                              <>
-                                <StatusIcon
-                                  decorative
-                                  size={16}
-                                  status="success"
-                                />
-                                {s.step === "openai"
-                                  ? "Model visible"
-                                  : s.label.includes("Caller")
-                                    ? "Confirmed by you"
-                                    : "Authenticated"}
-                              </>
-                            ) : (
-                              <>
-                                {s.detail}
-                                <ArrowRight />
-                              </>
-                            )}
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                    <label>
-                      Phone to call
-                      <Field
-                        type="tel"
-                        value={test}
-                        maxLength={32}
-                        autoComplete="off"
-                        placeholder="+1 415 555 0142"
-                        onChange={(value) => number(value)}
-                      />
-                    </label>
-                    {test && (!target || target === line) ? (
-                      <Problem className="warning">
-                        {!target
-                          ? "Include the country code, starting with +."
-                          : "Use a different phone from your outbound caller ID."}
-                      </Problem>
-                    ) : (
-                      <p className="muted">
-                        {target && config.allowlist.includes(target)
-                          ? "This number is already allowed."
-                          : "Preparing the test adds this phone to your allowed numbers."}{" "}
-                        Only the final Dial button starts a paid call.
-                      </p>
+              {personal ? (
+                <AssistantSetup
+                  stage={stage}
+                  identity={identity}
+                  change={edit}
+                  voice={choices.voice}
+                  selectVoice={(voice) => update({ voice })}
+                  move={move}
+                  blocked={blocked}
+                />
+              ) : carrier ? (
+                <TelnyxSetup
+                  stage={stage}
+                  config={local}
+                  change={patch}
+                  connection={connection}
+                  move={move}
+                  blocked={blocked}
+                />
+              ) : (
+                <>
+                  <div className="stage-intro">
+                    <span className="step-no">
+                      Step {tabIndex} of {setupTabs.length - 1}
+                    </span>
+                    <h1>{title?.[0]}</h1>
+                    <p>{title?.[1]}</p>
+                    {stage === "openai" && <OpenAIInstructions />}
+                    {stage === "limits" && (
+                      <SetupFilm name="limits" config={local} />
                     )}
-                    <div className="test-readout">
-                      <span>{line ? phone(line) : "No caller ID"}</span>
-                      <span>{time(local.seconds * 1000)} max</span>
-                      <span>{money(local.budget)} est. limit</span>
-                    </div>
-                    {!native && (
-                      <p className="warning">
-                        Live setup requires the desktop app. This browser
-                        preview cannot dial.
-                      </p>
+                    {stage === "review" && <SetupFilm name="review" />}
+                    {stage === "privacy" && (
+                      <div className="privacy-note">
+                        <p>OpenAI processes audio. Telnyx connects the call.</p>
+                        <p>
+                          Live text works without recording. Transcripts and
+                          recaps stay in memory until you save them.
+                        </p>
+                      </div>
                     )}
-                  </>
-                )}
-              </div>
+                  </div>
+                  <div className="guide-form">
+                    {stage === "openai" && (
+                      <>
+                        <div className="form-title">
+                          <h2>OpenAI API key</h2>
+                          <span>GPT-Live 1.1</span>
+                        </div>
+                        <Credentials service="openai" connection={connection} />
+                        <p className="muted">
+                          Your key is stored locally and sent only to OpenAI.
+                        </p>
+                      </>
+                    )}
+                    {stage === "limits" && (
+                      <>
+                        <h2>Call limits</h2>
+                        <Limits config={local} change={patch} />
+                        <Card size="compact" className="approval-note">
+                          <CardContent className="form-note">
+                            <ShieldCheck />
+                            <p>
+                              Only approved numbers can receive calls or
+                              transfers. Manage them in Settings.
+                            </p>
+                          </CardContent>
+                        </Card>
+                      </>
+                    )}
+                    {stage === "privacy" && (
+                      <>
+                        <h2>Call preferences</h2>
+                        <RecordDefaults prefs={choices} change={update} />
+                        <Personal profile={profile} edit={editProfile} />
+                      </>
+                    )}
+                    {stage === "review" && (
+                      <>
+                        <h2>Check your setup</h2>
+                        <div className="readiness">
+                          {readiness.map((s) => (
+                            <Button
+                              key={s.label}
+                              onClick={() => move(s.step)}
+                              disabled={blocked}
+                            >
+                              <span>{s.label}</span>
+                              <span className={s.ready ? "safe" : "next-link"}>
+                                {s.ready ? (
+                                  <>
+                                    <StatusIcon
+                                      decorative
+                                      size={16}
+                                      status="success"
+                                    />
+                                    {s.step === "openai"
+                                      ? "Model visible"
+                                      : s.label.includes("Caller")
+                                        ? "Confirmed by you"
+                                        : "Authenticated"}
+                                  </>
+                                ) : (
+                                  <>
+                                    {s.detail}
+                                    <ArrowRight />
+                                  </>
+                                )}
+                              </span>
+                            </Button>
+                          ))}
+                        </div>
+                        <label>
+                          Phone to call
+                          <Field
+                            type="tel"
+                            value={test}
+                            maxLength={32}
+                            autoComplete="off"
+                            placeholder="+1 415 555 0142"
+                            onChange={(value) => number(value)}
+                          />
+                        </label>
+                        {test && (!target || target === line) ? (
+                          <Problem className="warning">
+                            {!target
+                              ? "Include the country code, starting with +."
+                              : "Use a different phone from your outbound caller ID."}
+                          </Problem>
+                        ) : (
+                          <p className="muted">
+                            {target && config.allowlist.includes(target)
+                              ? "This number is already allowed."
+                              : "Preparing the test adds this phone to your allowed numbers."}{" "}
+                            Only Dial starts a paid call.
+                          </p>
+                        )}
+                        <div className="test-readout">
+                          <span>{line ? phone(line) : "No caller ID"}</span>
+                          <span>{time(local.seconds * 1000)} max</span>
+                          <span>{money(local.budget)} est. limit</span>
+                        </div>
+                        <p className="muted">
+                          Recording and automatic transfer are off for this
+                          test.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -713,11 +595,16 @@ export function Guide({
                 disabled={blocked}
                 onClick={() => move(steps[i + 1])}
               >
-                {(stage === "openai" && checks.openai?.status !== "verified") ||
-                (stage === "telnyx" &&
-                  (!local.verified || checks.sip?.status !== "verified"))
-                  ? "Continue for now"
-                  : "Continue"}
+                {carrier && stage !== "callerId"
+                  ? "Next step"
+                  : (stage === "openai" &&
+                        checks.openai?.status !== "verified") ||
+                      (stage === "callerId" &&
+                        (!line ||
+                          !local.verified ||
+                          checks.sip?.status !== "verified"))
+                    ? "Continue for now"
+                    : "Continue"}
                 <ArrowRight />
               </Button>
             )}

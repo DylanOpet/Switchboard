@@ -55,7 +55,7 @@ Choose **Settings → Simulate call**, then **Review simulation** and select an 
 ### Prepare the carrier and the app
 
 1. In Telnyx, open the SIP connection’s **Configuration → Advanced settings** and enable **Confirm blind transfer** if available. This lets the carrier wait for the transfer outcome and keep the original call on a failed attempt. Check the [Telnyx transfer guide](https://support.telnyx.com/en/articles/2026120101-transfer-calls-using-sip-refer) and [channel limits](https://support.telnyx.com/en/articles/1130717-limits-on-concurrent-outbound-calls). A one-channel limit may restrict a second leg. Check before changing any limits.
-2. In Switchboard, save a public name and your personal phone in the assistant profile. Add that phone under **Settings → Limits → Allowed numbers**, one number per line.
+2. In Switchboard, save a public name and your personal phone in the assistant profile. Under **Settings → Allowed numbers**, choose **Add number**, give it a name, enter the phone number and save settings.
 3. Choose a **different** consenting test contact and add that number as well. Your Telnyx caller ID, the contact and your mobile must all be different. You cannot practice a real transfer back to the phone that is already answering.
 4. Check that the original person agrees before a manual transfer. Select **Transfer to me**, verify the final digits, then **Confirm transfer**. For a different allowed number, use **Transfer → Review transfer → Confirm transfer**.
 
@@ -69,7 +69,7 @@ If the original recipient is still present, **Offer callback** prompts the assis
 
 ## After the call
 
-The 0.5.0 test build puts the main result and follow-up steps next to the transcript. Click a timestamp beside a highlight to see the words it came from. The selected time and matching words are highlighted together. Confirm commitments against the conversation, especially when someone has offered a time without booking it. Use the copy icon beside a case or confirmation code to put it on the system clipboard.
+The call summary shows the main result and follow-up steps next to the transcript. Click a timestamp beside a highlight to see the words it came from. The selected time and matching words are highlighted together. Confirm commitments against the conversation, especially when someone has offered a time without booking it. Use the copy icon beside a case or confirmation code to put it on the system clipboard.
 
 - Press **Ctrl+F** on Windows or **Command+F** on Mac to find messages. **Enter** advances, **Shift+Enter** goes back and **Escape** clears the search. Compact windows have separate **Highlights** and **Transcript** views.
 - Open **Session details** for elapsed time, usage, termination reason, audio status and cost estimates. **Recording requested** indicates the setting at dial time. Check the local tracks before relying on a recording.

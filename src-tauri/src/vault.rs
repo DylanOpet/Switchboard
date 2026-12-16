@@ -1,6 +1,11 @@
 use crate::domain::Result;
 use keyring::{Entry, Error};
 use serde::Serialize;
+use std::{
+    collections::HashMap,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use zeroize::{Zeroize, Zeroizing};
 pub const KEYS: [&str; 3] = ["openai", "sip-user", "sip-password"];
 pub type Secret = Zeroizing<String>;
@@ -124,7 +129,61 @@ fn store_error(error: Error) -> &'static str {
     }
 }
 
-pub fn update(slot: &str, clear: bool) -> Result<()> {
+// A password field holds only a fixed mask. The clipboard snapshot stays here
+// until its matching Import, even when the next SIP value is already copied.
+pub const PASTE_LIFETIME: Duration = Duration::from_secs(90);
+struct Paste {
+    id: String,
+    value: Secret,
+    created: Instant,
+}
+
+#[derive(Default)]
+pub struct Pastes(Mutex<HashMap<String, Paste>>);
+
+impl Pastes {
+    fn stage(&self, slot: &str, value: Secret) -> Result<String> {
+        validate(slot, &value)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(
+            slot.to_owned(),
+            Paste {
+                id: id.clone(),
+                value,
+                created: Instant::now(),
+            },
+        );
+        Ok(id)
+    }
+
+    pub fn copy(&self, slot: &str) -> Result<String> {
+        self.stage(slot, clipboard_value()?)
+    }
+
+    pub fn take(&self, slot: &str, id: &str) -> Result<Secret> {
+        let mut entries = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if entries.get(slot).is_some_and(|p| p.id == id) {
+            if let Some(p) = entries
+                .remove(slot)
+                .filter(|p| p.created.elapsed() < PASTE_LIFETIME)
+            {
+                return Ok(p.value);
+            }
+        }
+        Err("This paste expired. Paste again to import.".into())
+    }
+}
+
+fn clipboard_value() -> Result<Secret> {
+    let mut clip = arboard::Clipboard::new()
+        .map_err(|_| "Clipboard unavailable. Check clipboard permissions and try again.")?;
+    Ok(Zeroizing::new(
+        clip.get_text()
+            .map_err(|_| "Copy the credential as plain text first.")?,
+    ))
+}
+
+pub fn update(slot: &str, clear: bool, staged: Option<Secret>) -> Result<()> {
     let key = entry(slot)?;
     if clear {
         return match key.delete_credential() {
@@ -133,13 +192,13 @@ pub fn update(slot: &str, clear: bool) -> Result<()> {
         };
     }
     // Only Rust reads the OS clipboard. Do not return the contents or native errors to the webview.
-    let mut clip = arboard::Clipboard::new().map_err(|_| "Clipboard unavailable.")?;
-    let value = Zeroizing::new(
-        clip.get_text()
-            .map_err(|_| "Copy the credential as plain text first.")?,
-    );
+    let value = match staged {
+        Some(value) => value,
+        None => clipboard_value()?,
+    };
     validate(slot, &value)?;
     key.set_password(&value).map_err(store_error)?;
+    let mut clip = arboard::Clipboard::new().map_err(|_| CLEAR_MANUALLY)?;
     clear_if_unchanged(&value, clip.get_text().map(Zeroizing::new).ok(), || {
         clip.clear().is_ok()
     })
@@ -176,6 +235,28 @@ impl Secrets {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pastes_are_validated_single_use_and_bound_to_their_field() {
+        let pastes = Pastes::default();
+        let sample = || Zeroizing::new("sample".to_string());
+        assert!(pastes.stage("openai", sample()).is_err());
+        let stale = pastes.stage("sip-user", sample()).unwrap();
+        let id = pastes.stage("sip-user", sample()).unwrap();
+        assert!(pastes.take("sip-password", &id).is_err());
+        assert!(pastes.take("sip-user", &stale).is_err());
+        assert_eq!(*pastes.take("sip-user", &id).unwrap(), "sample");
+        assert!(pastes.take("sip-user", &id).is_err());
+        let id = pastes.stage("sip-user", sample()).unwrap();
+        pastes
+            .0
+            .lock()
+            .unwrap()
+            .get_mut("sip-user")
+            .unwrap()
+            .created -= PASTE_LIFETIME;
+        assert!(pastes.take("sip-user", &id).is_err());
+        assert!(pastes.0.lock().unwrap().is_empty());
+    }
     use super::*;
 
     #[test]

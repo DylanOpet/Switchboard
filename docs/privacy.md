@@ -21,7 +21,8 @@ The app cannot determine the law for a particular call or guarantee what a liste
 | Action | Data flow |
 | --- | --- |
 | Simulate a call | Switchboard runs a local scripted conversation. The desktop app keeps local history. The simulation makes no OpenAI or Telnyx call. |
-| Import credentials | The native Rust process reads a value from the clipboard and stores it in the OS credential manager. The interface receives status. Browser preview cannot import real credentials. |
+| Play a voice sample | Pressing Play requests a prerecorded clip from `cdn.openai.com`. The request identifies the voice and exposes normal connection information such as your IP address. It excludes your name, greeting, call details and API key. The player stops when you leave the screen. |
+| Import credentials | The desktop app reads the clipboard in Rust. Pasting reserves a value in native memory for up to 90 seconds. The field displays a fixed mask. Import saves it to the OS credential manager. Leaving the form discards pending pastes. The browser preview cannot import credentials. |
 | Check OpenAI | Switchboard authenticates to OpenAI and requests the model description. It creates no call session. |
 | Check SIP | Switchboard contacts the Telnyx registrar over TLS and answers its Digest challenge. The check asks for registration status without adding a binding or dialing. |
 | Authorize a call | The desktop backend sends an authenticated [Live session request](https://developers.openai.com/api/reference/resources/live/methods/create) to OpenAI. It includes the caller and destination numbers, SIP endpoint, SIP username and password, voice, objective, greeting instructions and selected profile facts. OpenAI uses the trunk credentials to place the call through Telnyx. |
@@ -33,7 +34,7 @@ Switchboard requests `store: false` for GPT-Live sessions. OpenAI’s [API data 
 
 ## Optional AI recaps
 
-The 0.5.0 test build keeps **Automatically summarize live calls** off by default, including upgrades. Turn it on under **Settings → Privacy** only when you have permission to send the spoken dialogue for additional processing. The choice applies to subsequent live calls, independently of audio recording and local transcript saving.
+Switchboard keeps **Automatically summarize live calls** off by default, including upgrades. Turn it on under **Settings → Privacy** only when you have permission to send the spoken dialogue for additional processing. The choice applies to subsequent live calls, independently of audio recording and local transcript saving.
 
 After an eligible connected call ends, Switchboard makes one text request to the [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) with `store: false` using your project key. The request contains speaker roles, line numbers and the words spoken by the assistant and the other party. Those words can include personal details. It excludes audio, operator-only notes, profile fields, routing details and the original objective unless someone says them aloud. Provider retention controls still apply.
 

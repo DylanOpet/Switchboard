@@ -42,6 +42,7 @@ export interface StatefulButtonProps extends Omit<ButtonProps, "children"> {
   errorText?: ReactNode;
   /** Trailing icon shown only while idle. */
   icon?: ReactNode;
+  iconPosition?: "start" | "end";
   /** Override any built-in string. */
   labels?: Partial<StatefulButtonMessages>;
 }
@@ -71,7 +72,7 @@ const ICON_VARIANTS: Variants = {
   initial: { opacity: 0, width: 0, scale: 0.7, filter: ROLL_BLUR },
   animate: {
     opacity: 1,
-    width: "1.5rem",
+    width: "var(--stateful-icon-width, 1.5rem)",
     scale: 1,
     filter: "blur(0px)",
     transition: SPRING_SWAP,
@@ -85,7 +86,15 @@ const ICON_VARIANTS: Variants = {
   },
 };
 
-function IconSlot({ keyId, children }: { keyId: string; children: ReactNode }) {
+function IconSlot({
+  keyId,
+  children,
+  leading,
+}: {
+  keyId: string;
+  children: ReactNode;
+  leading?: boolean;
+}) {
   const reduce = useReducedMotion();
   return (
     <motion.span
@@ -95,20 +104,18 @@ function IconSlot({ keyId, children }: { keyId: string; children: ReactNode }) {
       animate={reduce ? { opacity: 1 } : "animate"}
       exit={reduce ? { opacity: 0 } : "exit"}
       transition={reduce ? { duration: 0.15 } : undefined}
-      className="inline-grid shrink-0 place-items-center overflow-hidden"
+      className={
+        leading
+          ? "order-first inline-grid shrink-0 items-center justify-items-start overflow-hidden [--stateful-icon-width:26px] motion-reduce:w-[26px]"
+          : "inline-grid shrink-0 place-items-center overflow-hidden"
+      }
     >
       {children}
     </motion.span>
   );
 }
 
-function TextSlot({
-  value,
-  children,
-}: {
-  value: string;
-  children: ReactNode;
-}) {
+function TextSlot({ value, children }: { value: string; children: ReactNode }) {
   const reduce = useReducedMotion();
   const measureRef = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState<number>();
@@ -184,9 +191,19 @@ function TextSlot({
         <AnimatePresence initial={false}>
           <motion.span
             key={`text-${value}`}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14, filter: ROLL_BLUR }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -14, filter: ROLL_BLUR }}
+            initial={
+              reduce ? { opacity: 0 } : { opacity: 0, y: 14, filter: ROLL_BLUR }
+            }
+            animate={
+              reduce
+                ? { opacity: 1 }
+                : { opacity: 1, y: 0, filter: "blur(0px)" }
+            }
+            exit={
+              reduce
+                ? { opacity: 0 }
+                : { opacity: 0, y: -14, filter: ROLL_BLUR }
+            }
             transition={reduce ? { duration: 0.15 } : SPRING_SWAP}
             className="absolute left-0 top-0 inline-block will-change-[opacity,filter,transform]"
           >
@@ -198,7 +215,10 @@ function TextSlot({
   );
 }
 
-export const StatefulButton = forwardRef<HTMLButtonElement, StatefulButtonProps>(function StatefulButton(
+export const StatefulButton = forwardRef<
+  HTMLButtonElement,
+  StatefulButtonProps
+>(function StatefulButton(
   {
     state = "idle",
     children,
@@ -206,6 +226,7 @@ export const StatefulButton = forwardRef<HTMLButtonElement, StatefulButtonProps>
     successText,
     errorText,
     icon,
+    iconPosition = "end",
     labels,
     disabled,
     ...rest
@@ -220,13 +241,18 @@ export const StatefulButton = forwardRef<HTMLButtonElement, StatefulButtonProps>
       : state === "success"
         ? (successText ?? t("success"))
         : state === "error"
-        ? (errorText ?? t("error"))
-        : children;
+          ? (errorText ?? t("error"))
+          : children;
   const textKey =
     typeof stateText === "string" ? `${state}-${stateText}` : state;
 
   return (
-    <Button ref={ref} disabled={disabled || isBusy} aria-busy={isBusy} {...rest}>
+    <Button
+      ref={ref}
+      disabled={disabled || isBusy}
+      aria-busy={isBusy}
+      {...rest}
+    >
       <span
         aria-live="polite"
         className="relative inline-flex items-center justify-center overflow-hidden"
@@ -253,7 +279,9 @@ export const StatefulButton = forwardRef<HTMLButtonElement, StatefulButtonProps>
 
         <AnimatePresence initial={false}>
           {state === "idle" && icon ? (
-            <IconSlot keyId="idle-icon">{icon}</IconSlot>
+            <IconSlot keyId="idle-icon" leading={iconPosition === "start"}>
+              {icon}
+            </IconSlot>
           ) : null}
         </AnimatePresence>
       </span>

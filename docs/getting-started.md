@@ -23,45 +23,64 @@ For both fields, use the country code. For a US number, enter `+1` followed by t
 
 ## 1. Meet your assistant
 
-Keep Avery or choose a name. **Calling for** is the public name the assistant may say. If pronunciation matters, try a plain hint such as “Reed rhymes with seed.” Choose a voice and check the introduction preview.
+1. **Voice** · Keep Avery or choose a name. Press Play beside any voice to hear a prerecorded OpenAI sample. Select the row to use that voice. Listening needs internet access and works before you add a key. You can listen again in the call composer or **Settings → Assistant**.
+2. **Your name** · Enter the public name you want people to hear, or leave it blank. You can add a pronunciation hint such as “Reed rhymes with seed.”
+3. **Introduction** · Check the blue message for the words your assistant will use. Choose **AI assistant** for your first test. The [greeting guide](call-controls.md#choose-an-introduction) explains the optional neutral wording and how to keep the reason for calling safe for voicemail.
 
-Choose **AI assistant** for your first test. The [greeting guide](call-controls.md#choose-an-introduction) explains the optional neutral wording and how to keep the reason for calling safe for voicemail.
-
-![Assistant setup shows how the introduction will read](images/assistant.png)
+![Assistant setup with a greeting, voice samples and a play button beside each voice](images/assistant.png)
 
 ## 2. Connect OpenAI
+
+The short animations in setup use example data. Pause or select a segment to revisit a step. Choose **See examples** for detailed provider settings.
 
 1. Open [OpenAI Platform](https://platform.openai.com/). Select the organization whose credits you intend to use. Keep an existing project or [create a dedicated project](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform) called **Switchboard**.
 2. Check [API billing](https://platform.openai.com/settings/organization/billing/overview) and project model access. Switchboard uses [GPT-Live 1.1](https://developers.openai.com/api/docs/models/gpt-live-1.1). API usage is [billed separately from ChatGPT](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
 3. Open [API keys](https://platform.openai.com/api-keys) with that project selected. Choose **Create new secret key** and give it a recognizable name. Your key needs model lookup and Live session access, including monitoring and call controls.
-4. Turn off clipboard history and cross-device clipboard sync before copying secrets. Copy the new key once. In the desktop app, select **Import** beside **Project key**. The app saves it in your operating system’s credential store. Keep keys out of chat, screenshots, objectives and support tickets.
+4. Turn off clipboard history and cross-device clipboard sync before copying secrets. Copy the new key once. Paste into **Project key** in the desktop app, then select **Import** or press Enter. You can also select **Import** directly to save the clipboard value to your system credential store. The browser preview keeps these controls disabled. Keep keys out of chat, screenshots, objectives and support tickets.
 5. Select **Check OpenAI access**. A successful result means the key can see the model. Project funding, live permissions and phone routing still need separate checks.
 
 ![The OpenAI step separates credential storage from the model check](images/openai.png)
 
 ## 3. Connect Telnyx
 
-Open [Mission Control](https://portal.telnyx.com/). Switchboard guides you through the portal. Select **See examples** on either provider screen to step through sample settings. It does not need a Telnyx account password or management API key.
+Telnyx has five short pages inside step 3. Each animation repeats until you move on. Use the bars under the example to jump to a particular action, or pause while you work in [Mission Control](https://portal.telnyx.com/). Choose **Save and exit** and return through **Settings → Setup guide** to pick up on the same page. With reduced motion enabled, use the bars or press Play.
 
-### Prepare the account
+### Number
 
-Check your balance, [account level or verification status](https://support.telnyx.com/en/articles/1130595-account-verification) and authorization to call your test destination. Complete any required verification directly with Telnyx. In [My Numbers](https://portal.telnyx.com/#/voice/my-numbers), confirm your outgoing number is active and voice enabled. Reuse an eligible line and review any purchase or funding request yourself.
+Open [My Numbers](https://portal.telnyx.com/#/voice/my-numbers) and find an active Telnyx voice number you control. You’ll enter it on the Caller ID page. The number in the animation is fictional. Your own receiving phone goes in the final test step.
 
-**On a [Telnyx trial account](https://developers.telnyx.com/docs/account-setup/levels-and-capabilities/trial#voice), the receiving phone must be your verified number.** Check your mobile in Mission Control. Account identity verification and verifying a phone number are separate steps.
+If you’re setting up an account, check your balance and [Account Levels](https://portal.telnyx.com/#/account/account-levels). Older accounts may show [Verifications](https://support.telnyx.com/en/articles/1130595-account-verification). Complete verification directly with Telnyx. Review any requests for payment or a new number yourself.
 
-### Set up the outgoing line
+**On a [trial account](https://developers.telnyx.com/docs/account-setup/using-trial-account), you can call only the verified phone.** Check your receiving mobile under [Verified Numbers](https://portal.telnyx.com/#/numbers/verified-numbers). This is separate from account verification.
 
-1. In [Voice → SIP Trunking](https://portal.telnyx.com/#/voice/connections), create a **Credentials** connection named **Switchboard**. Find the generated username and password in [Authentication & Routing](https://support.telnyx.com/en/articles/4245868-sip-connection-types). Use a unique SIP password. Copy the username, select **Import** beside **SIP username**, then repeat for **SIP password**.
-2. Enable encrypted media and Opus where offered. Some controls cover only inbound traffic. For outbound calls, the Live service connects with TLS signaling and requires SDES-SRTP media. Confirm your trunk supports both. The two endpoints negotiate audio on the call.
-3. In **Outbound Voice Profiles**, create a profile for this connection. Allow US domestic calls for the initial test. Leave unneeded destinations disabled. Under advanced settings, choose **1** concurrent channel and a **$5 daily spend limit per connection** where available. This carrier limit resets at midnight UTC. Leave outbound call recording off.
-4. Attach the connection to that profile. Check the connection’s **Outbound** settings to confirm the selected profile and caller ID. If using a caller ID override, set it to the same eligible Telnyx number you will enter in Switchboard.
-5. In **My Numbers**, assign your dedicated number to this connection. Reassigning an existing number can change where incoming calls go. Check any existing routing first. Leave carrier recording off on the number, too.
+![Telnyx number setup with the My Numbers walkthrough](images/telnyx.png)
+
+### SIP connection
+
+1. In [Voice → SIP Trunking](https://portal.telnyx.com/#/voice/connections), open your existing **Credentials** connection, or create one named **Switchboard**.
+2. Open [Authentication and routing](https://support.telnyx.com/en/articles/4245868-sip-connection-types). Save a unique SIP username and password. Keep your Telnyx account login and management API key separate.
+3. In the desktop app, copy the username into **SIP username** and choose **Import**. Then repeat for **SIP password**. Check the credentials before continuing. A successful check confirms SIP authentication only.
+
+### Security
+
+In [SIP Trunking](https://portal.telnyx.com/#/voice/connections), edit your connection and select **Outbound**. Enable **Encrypted Media** and save. Choose SDES-SRTP if prompted. Switchboard uses TLS on port 5061 automatically. The inbound transport setting controls a different direction. If your page looks different, check [Telnyx’s encryption guide](https://support.telnyx.com/en/articles/4404575-tls-and-srtp).
+
+### Outbound
+
+1. Open [Voice → Outbound Voice Profiles](https://portal.telnyx.com/#/outbound-profiles). Open a suitable existing profile or choose **Add New Profile**. Under **Configuration**, try one channel and a $5 daily spending limit per connection where available. Leave recording off.
+2. Under **Allowed Destinations**, enable only the countries needed for the test. In **Connections and applications**, choose **Assign connection/app**, select your SIP connection and save.
+
+### Caller ID
+
+In [My Numbers](https://portal.telnyx.com/#/voice/my-numbers), check the SIP connection beside your line. Reassigning an existing number can redirect incoming calls. Leave carrier recording off. Copy the authorized number into **Outbound caller ID** in Switchboard.
+
+If a [caller ID override](https://support.telnyx.com/en/articles/4404448-sip-connection-inbound-outbound-settings) applies to normal calls, confirm it matches that number. Tick the routing confirmation only after checking the actual settings.
 
 | Setting | Value for this setup |
 | --- | --- |
 | SIP endpoint | `sips:sip.telnyx.com:5061` |
 | Authentication | SIP Digest using the connection username and password |
-| Media | SDES-SRTP, with Opus enabled where available |
+| Media | SDES-SRTP. The endpoints negotiate the audio codec. |
 | Caller ID | Your authorized outbound number in international format |
 | Inbound webhook | None needed for outbound dialing |
 
@@ -71,9 +90,7 @@ Telnyx has illustrated guides for [connection setup](https://support.telnyx.com/
 
 ### Check without calling
 
-Enter **Outbound caller ID** in Switchboard. Confirm caller ID, outbound routing and secure media only after checking them with your carrier. Choose **Check SIP credentials**. It tests Digest authentication over TLS without dialing. If the result is inconclusive, [check the connection policy](troubleshooting.md#the-sip-check-is-inconclusive-or-failed). Only an answered test can establish whether audio works in both directions.
-
-![The Telnyx step guides you through carrier settings and SIP credentials](images/telnyx.png)
+**Check SIP credentials** tests Digest authentication over TLS without dialing. If the result is inconclusive, [check the connection policy](troubleshooting.md#the-sip-check-is-inconclusive-or-failed). Only an answered test can establish whether audio works in both directions.
 
 ## 4. Set your limits
 
@@ -113,6 +130,6 @@ Keep your mobile, the desktop app and the Telnyx portal nearby. A prepared draft
 
 ![The console shows the two speaker tracks, current call status and transcript](images/console.png)
 
-The allowlist controls who Switchboard can call or transfer to. An empty list blocks both. For future calls, use **Allow this number** in the composer or edit **Settings → Limits → Allowed numbers** and choose **Save settings**. You only need to change the Telnyx portal if the carrier restricts the destination.
+The allowlist controls who Switchboard can call or transfer to. An empty list blocks both. For future calls, use **Allow this number** in the composer or open **Settings → Allowed numbers**. Choose **Add number**, enter a display name and phone number, then choose **Save settings**. You can edit or remove entries in the same table. Existing numbers remain allowed and appear as unnamed until you edit them. You only need to change the Telnyx portal if the carrier restricts the destination.
 
 If the connection drops or status becomes uncertain, [check the original call before redialing](troubleshooting.md#call-status-is-unknown). When you are ready, explore [live instructions, keypad tones and handoff](call-controls.md).

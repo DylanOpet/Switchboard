@@ -10,6 +10,9 @@ import {
   testDraft,
   costMinutes,
   guideUrls,
+  setupTab,
+  setupTabs,
+  steps,
 } from "./setup";
 
 describe("New installation", () => {
@@ -112,6 +115,22 @@ describe("New installation", () => {
         carrierRate: 0.05,
       }),
     ).toBe(15);
+  });
+  it("resumes the carrier walkthrough without adding more top-level tabs", () => {
+    const start = steps.indexOf("telnyx");
+    expect(steps.slice(start - 1, start + 6)).toEqual([
+      "openai",
+      "telnyx",
+      "sip",
+      "security",
+      "outbound",
+      "callerId",
+      "limits",
+    ]);
+    expect([...new Set(steps.map(setupTab))]).toEqual(setupTabs);
+    expect(setupTabs).toHaveLength(7); // welcome and six tabs
+    for (const step of steps.slice(start, start + 5))
+      expect(setupTab(step)).toBe("telnyx");
   });
   it("only offers the approved provider sites", () => {
     for (const raw of Object.values(guideUrls)) {

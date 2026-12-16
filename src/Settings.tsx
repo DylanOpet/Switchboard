@@ -6,15 +6,23 @@ import {
   AnimatedSidebarMenuItem,
   AnimatedSidebarProvider,
 } from "@/components/motion/animated-sidebar";
-import { Button, VoiceChoice, Problem } from "./Controls";
+import { Button, VoiceChoice, Problem, showSaveSuccess } from "./Controls";
 import { useState } from "react";
-import { PromptEditor } from "@/components/agents/prompt-input";
+import { AllowedNumbers } from "./AllowedNumbers";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
 import {
   BookOpen,
   Cable,
   ChevronRight,
   Gauge,
   Phone,
+  PhoneForwarded,
   ScanLine,
   ShieldCheck,
   UserRound,
@@ -51,6 +59,7 @@ const tabs = [
   ["Assistant", UserRound],
   ["Privacy", ShieldCheck],
   ["Limits", Gauge],
+  ["Allowed numbers", PhoneForwarded],
   ["Diagnostics", ScanLine],
 ] as const;
 type Tab = (typeof tabs)[number][0];
@@ -81,14 +90,13 @@ export function Settings({
   const [section, choose] = useState<Tab>("Connections");
   const [local, set] = useCarrierConfig(config, connection);
   const [next, write] = useState(prefs);
-  const [numbers, update] = useState(config.allowlist.join("\n"));
   const [error, fail] = useState("");
   const [saving, wait] = useState(false);
+  const [complete, markSaved] = useState(false);
   const [shortcut, askToSave] = useState<Shortcut | null>(null);
   const edited =
     JSON.stringify(local) !== JSON.stringify(config) ||
-    JSON.stringify(next) !== JSON.stringify(prefs) ||
-    numbers !== config.allowlist.join("\n");
+    JSON.stringify(next) !== JSON.stringify(prefs);
   const pending = !!connection.pending || saving;
   const patch = (p: Partial<Config>) => set((c) => ({ ...c, ...p }));
   const defaults = (p: Partial<Prefs>) => write((c) => ({ ...c, ...p }));
@@ -102,14 +110,10 @@ export function Settings({
   }
   async function save(target?: Shortcut) {
     if (pending) return;
-    askToSave(null);
     wait(true);
     fail("");
     try {
-      const allowlist = numbers
-        .split(/[,\n]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const allowlist = local.allowlist;
       if (local.caller.trim() && !international(local.caller)) {
         choose("Connections");
         throw Error("Enter your caller ID with its country code.");
@@ -119,7 +123,7 @@ export function Settings({
         throw Error("Add the caller ID you verified.");
       }
       if (allowlist.length > 100 || allowlist.some((n) => !international(n))) {
-        choose("Limits");
+        choose("Allowed numbers");
         throw Error("Use up to 100 allowed numbers with country codes.");
       }
       if (
@@ -141,9 +145,12 @@ export function Settings({
         config: { ...local, allowlist },
       });
       const savedPrefs = await persist(next);
+      markSaved(true);
+      await showSaveSuccess();
       saved(updated, savedPrefs);
       if (target) openShortcut(target, savedPrefs);
     } catch (e) {
+      askToSave(null);
       fail(String(e).replace(/^Error: /, ""));
     } finally {
       wait(false);
@@ -170,12 +177,13 @@ export function Settings({
           ariaLabel="Preferences"
           role="navigation"
         >
-          <AnimatedSidebarMenu>
+          <AnimatedSidebarMenu hoverClassName="settings-hover-highlight">
             {tabs.map(([tab, Icon]) => (
               <AnimatedSidebarMenuItem key={tab}>
                 <AnimatedSidebarMenuButton
                   icon={<Icon />}
                   isActive={section === tab}
+                  animateHighlight={false}
                   onSelect={() => {
                     choose(tab);
                     fail("");
@@ -205,7 +213,10 @@ export function Settings({
             </AnimatedSidebarMenuButton>
           </AnimatedSidebarFooter>
         </AnimatedSidebar>
-        <div className="settings-body form-stack" key={section}>
+        <div
+          className={`settings-body form-stack${section === "Allowed numbers" ? " settings-allowed-numbers" : ""}`}
+          key={section}
+        >
           {section === "Connections" && (
             <>
               <CredentialGuidance />
@@ -236,30 +247,43 @@ export function Settings({
           )}
           {section === "Assistant" && (
             <>
-              <h3>Public introduction</h3>
-              <p className="opening">{introduction(profile.identity)}</p>
-              <VoiceChoice
-                label="Default voice"
-                value={next.voice}
-                onChange={(voice) => defaults({ voice })}
-              />
-              <p className="muted">
-                The introduction and a short reason can be heard by people, call
-                screeners and voicemail.
-              </p>
-              <ProfileButton open={editProfile} profile={profile} />
-              <div className="form-divider" />
-              <h3>When someone needs you</h3>
-              <p>
-                Save a personal phone in your profile and add it to the allowed
-                numbers under Limits. Use a different number from your caller ID
-                and the person you’re calling.
-              </p>
-              <p className="muted">
-                Offer a callback or transfer the call to your phone. Enable one
-                automatic handoff in review only if you want it on that call.
-                Carrier fees may continue.
-              </p>
+              <Card size="compact" className="assistant-settings-card">
+                <CardHeader>
+                  <CardTitle as="h3">Public introduction</CardTitle>
+                  <CardDescription>
+                    People, call screeners and voicemail may hear this greeting.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="form-stack">
+                  <p className="opening">{introduction(profile.identity)}</p>
+                  <ProfileButton open={editProfile} profile={profile} />
+                </CardContent>
+              </Card>
+              <Card size="compact" className="assistant-settings-card">
+                <CardContent>
+                  <VoiceChoice
+                    label="Default voice"
+                    value={next.voice}
+                    onChange={(voice) => defaults({ voice })}
+                  />
+                </CardContent>
+              </Card>
+              <Card size="compact" className="assistant-settings-card">
+                <CardHeader>
+                  <CardTitle as="h3">Callbacks and transfers</CardTitle>
+                  <CardDescription>
+                    Save your phone in your profile and add it to Allowed
+                    numbers. Use a number different from your caller ID and the
+                    person you’re calling.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="muted">
+                    You can approve one automatic handoff when you review a
+                    call. Carrier fees may continue after transfer.
+                  </p>
+                </CardContent>
+              </Card>
             </>
           )}
           {section === "Privacy" && (
@@ -278,23 +302,10 @@ export function Settings({
             <>
               <h3>Call limits</h3>
               <Limits config={local} change={patch} />
-              <div className="form-divider" />
-              <label>
-                Allowed numbers
-                <PromptEditor
-                  className="draft-editor"
-                  rows={4}
-                  placeholder="+1 415 555 0142"
-                  value={numbers}
-                  onValueChange={update}
-                />
-              </label>
-              <p className="muted">
-                Enter one number with country code per line. An empty list
-                blocks all live calls and transfers. You can also allow a
-                destination in the composer.
-              </p>
             </>
+          )}
+          {section === "Allowed numbers" && (
+            <AllowedNumbers config={local} change={patch} />
           )}
           {section === "Diagnostics" && (
             <>
@@ -370,6 +381,8 @@ export function Settings({
           className="primary"
           disabled={pending}
           pending={pending}
+          saved={complete}
+          savedText="Settings saved"
           pendingText="Saving…"
           onClick={() => void save()}
         >
@@ -383,7 +396,9 @@ export function Settings({
               ? "Save settings before setup?"
               : "Save settings before simulating?"
           }
-          close={() => askToSave(null)}
+          close={() => {
+            if (!pending) askToSave(null);
+          }}
         >
           <div className="dialog-body">
             <p>
@@ -392,11 +407,21 @@ export function Settings({
             </p>
           </div>
           <div className="actions">
-            <Button onClick={() => askToSave(null)}>Keep editing</Button>
-            <Button onClick={() => openShortcut(shortcut)}>
+            <Button disabled={pending} onClick={() => askToSave(null)}>
+              Keep editing
+            </Button>
+            <Button disabled={pending} onClick={() => openShortcut(shortcut)}>
               Discard changes
             </Button>
-            <Button className="primary" onClick={() => void save(shortcut)}>
+            <Button
+              className="primary"
+              disabled={pending}
+              pending={pending}
+              pendingText="Saving…"
+              saved={complete}
+              savedText="Settings saved"
+              onClick={() => void save(shortcut)}
+            >
               Save and open
             </Button>
           </div>

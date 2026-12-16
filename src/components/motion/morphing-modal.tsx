@@ -5,7 +5,7 @@
 // Keep beUI's panel spring, scroll lock and motion between keyed views.
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { useScrollLock } from "@/lib/scroll-lock";
 
@@ -56,9 +56,9 @@ export function MorphingModal({
       }}
     >
       <motion.section
-        initial={reduce ? false : { opacity: 0, y: 10, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={reduce ? { duration: 0 } : SPRING_PANEL}
+        initial={reduce ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduce ? 0 : 0.14, ease: EASE_OUT }}
       >
         {children}
       </motion.section>

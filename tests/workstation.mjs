@@ -8,6 +8,39 @@ const epoch = Date.UTC(2026, 6, 10, 15);
 const atEnd = (node) =>
   node.scrollHeight - node.scrollTop <= node.clientHeight + 2;
 const focused = (node) => node === document.activeElement;
+// A one-word instruction is narrower than its timestamp and receipt. Measure
+// the painted bubbles themselves, including the scroll rail's hit area.
+async function checkBubbles(viewport, live) {
+  await viewport
+    .locator(".from-Operator .bubble")
+    .filter({ hasText: /^Yes$/ })
+    .waitFor();
+  const gaps = await viewport.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    const right = (role) =>
+      Array.from(el.querySelectorAll(".from-" + role + " .bubble"), (node) =>
+        Math.round(bounds.right - node.getBoundingClientRect().right),
+      );
+    const first = el
+      .querySelector(".from-Remote .bubble")
+      .getBoundingClientRect();
+    return {
+      left: Math.round(first.left - bounds.left),
+      assistant: right("Assistant"),
+      instructions: right("Operator"),
+    };
+  });
+  assert.ok(gaps.instructions.length >= 2);
+  assert.ok(gaps.assistant.length > 0);
+  const expected = live ? 40 : gaps.assistant[0];
+  assert.ok(
+    [...gaps.assistant, ...gaps.instructions].every(
+      (gap) => Math.abs(gap - expected) <= 1,
+    ),
+    JSON.stringify(gaps),
+  );
+  if (live) assert.equal(gaps.left, 12);
+}
 const onScreen = (node) => {
   const r = node.getBoundingClientRect();
   return (
@@ -86,10 +119,9 @@ export async function testWorkstation(browser, origin, bridge) {
         await button("Simulate call").click();
         await button("Review simulation").waitFor();
       }
-      if (reducedMotion === "reduce") {
-        await page.locator(".empty-transcript > svg").waitFor();
-        assert.equal(await page.locator(".call-orb").count(), 0);
-      }
+      await page
+        .locator(".empty-transcript .call-waiting-symbol .lucide-phone")
+        .waitFor();
       const info = button("How session limits work");
       await info.click();
       const limits = page.getByRole("dialog", { name: "Session limits" });
@@ -194,6 +226,22 @@ export async function testWorkstation(browser, origin, bridge) {
       assert.equal(await lines.evaluate((el) => el.scrollTop), 0);
       await auto.click();
       await page.waitForFunction(atEnd, await lines.elementHandle());
+      await editor.fill("Yes");
+      await editor.press("Enter");
+      await log.getByText("Yes", { exact: true }).waitFor();
+      await page.waitForFunction(atEnd, await lines.elementHandle());
+      await checkBubbles(lines, true);
+      if (
+        process.argv.includes("--inspect") &&
+        !bridge &&
+        reducedMotion === "reduce"
+      ) {
+        await page.setViewportSize({ width: 1440, height: 1024 });
+        await page.waitForFunction(atEnd, await lines.elementHandle());
+        await checkBubbles(lines, true);
+        await page.screenshot({ path: ".qa/short-instruction.png" });
+        await page.setViewportSize({ width: 920, height: 650 });
+      }
       await button("Keypad").click();
       await page.keyboard.press("Escape");
       await page
@@ -205,6 +253,8 @@ export async function testWorkstation(browser, origin, bridge) {
       await button("#").waitFor();
       assert.ok(await button("End call").evaluate(onScreen));
       await button("End call").click();
+      await summary.getByRole("tab", { name: "Transcript" }).click();
+      await checkBubbles(summary.locator(".thread-list"), false);
       await action("Save transcript").click();
       await page.locator(".summary-approval button:focus").waitFor();
       assert.ok(await action("Cancel").evaluate(focused));
@@ -217,6 +267,10 @@ export async function testWorkstation(browser, origin, bridge) {
       await action("Delete").waitFor();
       assert.ok(await action("Delete").evaluate(focused));
       await summary.getByText("In memory only").waitFor();
+      await action("Done").click();
+      await button("Save transcript").click();
+      await action("Approve and save").click();
+      await action("Transcript saved").waitFor();
       assert.equal(await page.evaluate(() => window.microphoneRequests), 0);
       assert.deepEqual(errors, []);
     } finally {

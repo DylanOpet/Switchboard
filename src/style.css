@@ -423,6 +423,36 @@ textarea:disabled {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.empty-state-surface {
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.empty-state-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  padding: 20px;
+  gap: 8px;
+  text-align: center;
+}
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.empty-state-icon svg { width: 28px; height: 28px; }
+.greeting-guidance {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+}
+.greeting-guidance > svg { color: var(--accent); flex: 0 0 16px; width: 16px; height: 16px; margin-top: 2px; }
+.greeting-guidance p { margin-top: 4px; }
 .profile h3 {
   display: flex;
   gap: 8px;
@@ -861,7 +891,8 @@ button.stop-recording {
 .lines {
   height: 100%;
   min-height: 0;
-  padding: 4px 8px 6px;
+  /* Reserve the rail's hit area even before the conversation overflows. */
+  padding: 4px 40px 6px 12px;
 }
 .live-turns {
   gap: 13px;
@@ -897,10 +928,6 @@ button.stop-recording {
 }
 .turn-activity [data-slot="message-typing"] {
   color: var(--accent);
-}
-.call-orb {
-  width: 68px;
-  margin-bottom: 4px;
 }
 .preserve {
   white-space: pre-wrap;
@@ -1034,7 +1061,17 @@ dialog {
   width: 550px;
   box-shadow: 0 20px 60px #0008;
   overflow: auto;
+  scrollbar-width: none;
 }
+html { scrollbar-gutter: stable; }
+.call-waiting-symbol {
+  color: #54545c;
+  padding-bottom: 12px;
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+}
+.call-summary button[data-action="delete"] svg { width: 16px; height: 16px; flex: none; }
 dialog.wide {
   width: 630px;
 }

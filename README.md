@@ -2,9 +2,9 @@
 
 Supervise AI phone calls from your desktop. Describe the goal, approve the call, then follow both speakers in a live transcript. Send new instructions, use the keypad, request a handoff or end the call.
 
-**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/Switchboard-Desktop_0.4.0_x64-setup.exe)** · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
+**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.5.0/Switchboard-Desktop_0.5.0_x64-setup.exe)** · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
 
-The Windows installer is unsigned. [Verify the download](docs/development.md#verify-a-download) against the [v0.4.0 checksum](https://github.com/DylanOpet/Switchboard/releases/download/v0.4.0/SHA256SUMS.txt) before running it.
+The Windows installer is unsigned. [Verify the download](docs/development.md#verify-a-download) against the [v0.5.0 checksum](https://github.com/DylanOpet/Switchboard/releases/download/v0.5.0/SHA256SUMS.txt) before running it.
 
 https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
 
@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
 
 Open Switchboard and choose **Try a free simulation**. Watch the Assistant and Remote tracks as Avery checks for an appointment. Send an instruction, choose **End call**, and inspect the summary. No phone rings and no provider is charged.
 
-**In the 0.5.0 test build**, choose **Settings → Simulate call** and open **Review simulation → Rehearsal**. Choose an appointment, billing credit, support case or general inquiry. Select a time in the summary to see the exact message behind it. Use the **Simulation** menu to compare the other examples instantly. The Windows download above is the published 0.4.0 release.
+For more examples, choose **Settings → Simulate call** and open **Review simulation → Rehearsal**. Try an appointment, billing credit, support case or general inquiry. Select a timestamp in the summary to jump to the message behind it. Use the **Simulation** menu to compare the other examples.
 
 To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
 
@@ -34,8 +34,8 @@ To practice a handoff, start a new simulation and select a scenario in **Review 
 
 Live calling uses your own [OpenAI API project](https://platform.openai.com/) and [Telnyx](https://portal.telnyx.com/) line. Both services can charge for use. You need a voice-enabled outbound number and a different phone to answer.
 
-1. Choose **Set up live calls**. Give your assistant a name, choose a voice and preview the introduction. You can resume at **Settings → Setup guide**.
-2. Import your project key and SIP credentials in the desktop app. **See examples** walks you through each provider. The checks can verify model visibility and SIP authentication without dialing.
+1. Choose **Set up live calls**. Name your assistant, listen to voice samples and preview the introduction. You can resume at **Settings → Setup guide**.
+2. Import your project key and SIP credentials in the desktop app. The [Telnyx walkthrough](docs/getting-started.md#3-connect-telnyx) covers your number, SIP credentials, security, outbound calling and caller ID. The checks can verify model visibility and SIP authentication without dialing.
 3. Confirm your outbound line, choose time and spending limits, and keep recording off for the sound check. Enter your receiving phone and choose **Prepare test call**. This adds it to your local allowlist and opens the review.
 4. Check the number, greeting, objective and estimated charges. Only authorize and select **Dial** if you have permission to call and transcribe. Answer your phone, say a test word, and listen for it back.
 
@@ -48,14 +48,14 @@ Live calling uses your own [OpenAI API project](https://platform.openai.com/) an
 | “Hi, I’m Avery, Alex Reed’s AI assistant.” | **Profile → AI assistant** is the default. Add pronunciation hints and a short public reason suitable for voicemail. |
 | “Hi, this is Avery, Alex Reed’s assistant.” | **Profile → Assistant only** requires a public name. Use it only where permitted and when disclosure requirements are met. The assistant is instructed to identify itself as AI when asked. |
 | A longer conversation | **Settings → Limits** includes a 30-minute preset. The earlier of the time limit and estimated budget ends the session. Carrier fees and actual charges can exceed the estimate. |
-| An additional destination | Enter it in **Live** and choose **Allow this number**. Review or remove numbers under **Settings → Limits**. |
+| An additional destination | Enter it in the call composer and choose **Allow this number**. Review or edit the list under **Settings → Allowed numbers**. |
 | Help with verification | Save optional details in **Profile**. Each review starts with none selected. You can send one during a call after checking who is asking. |
 | Someone asks to speak to you | Offer a callback or request a transfer to an allowed phone. Carrier support varies. A submitted transfer does not prove someone answered. |
 
 ## What stays private
 
 - The desktop app uses [GPT-Live 1.1](https://developers.openai.com/api/docs/models/gpt-live-1.1) and [outbound SIP](https://developers.openai.com/api/docs/guides/voice-sip) directly. There is no Switchboard account server. OpenAI and the carrier process live calls. Your project key and SIP credentials are stored in the operating system’s credential store.
-- The test build offers optional AI recaps for connected live calls under **Settings → Privacy**. They send spoken dialogue to OpenAI for a separate paid summary. Local highlights work with this option off.
+- Switchboard offers optional AI recaps for connected live calls under **Settings → Privacy**. They send spoken dialogue to OpenAI for a separate paid summary. Local highlights work with this option off.
 - The assistant uses live transcription even when recording is off. Saving a transcript requires your approval. Audio recording is off by default, with separate controls for the spoken notice and a per-call consent confirmation.
 - Call metadata, saved transcripts and optional recordings stay on your device. Protect the local files and backups. Confirm permission to call, use an AI voice, transcribe and record before dialing. A greeting setting cannot determine which rules apply.
 

@@ -133,6 +133,7 @@ export interface RadioGroupItemProps {
   value: string;
   /** Text shown beside the radio, used as its name. */
   label?: string;
+  labelIcon?: ReactNode;
   /** Supporting text under the label, announced as the description rather than the name. */
   description?: string;
   /** Dims the item and stops it from being picked. */
@@ -146,6 +147,7 @@ export interface RadioGroupItemProps {
 export function RadioGroupItem({
   value,
   label,
+  labelIcon,
   description,
   disabled,
   className,
@@ -250,7 +252,12 @@ export function RadioGroupItem({
               // Geist sits low in a 20px line; a 16px line lifts the text onto the control.
               className={cn("text-sm text-foreground", description && "leading-4")}
             >
-              {label}
+              {labelIcon ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex shrink-0 [&>svg]:size-4" aria-hidden="true">{labelIcon}</span>
+                  {label}
+                </span>
+              ) : label}
             </span>
           ) : null}
           {description ? (

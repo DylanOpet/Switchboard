@@ -64,6 +64,54 @@ fn no_unlisted_numbers_or_unverified_caller() {
     c.allowlist.clear();
     assert!(Review::new(r.draft, c).is_err())
 }
+
+#[test]
+fn named_allowlist_is_backward_compatible_and_never_grants_access() {
+    let old = r#"{"host":"sip.telnyx.com","caller":"+14155550100","verified":true,"allowlist":["+14155550142"],"seconds":300,"budget":1,"carrierRate":0}"#;
+    let mut config: Settings = serde_json::from_str(old).unwrap();
+    assert!(config.allowlist_names.is_empty());
+    config
+        .allowlist_names
+        .insert("+1 (415) 555-0142".into(), "  Clinic  ".into());
+    config
+        .allowlist_names
+        .insert("+14155550143".into(), "Not authorized".into());
+    let config = config.validate().unwrap();
+    assert_eq!(
+        config.allowlist_names.get("+14155550142").unwrap(),
+        "Clinic"
+    );
+    assert!(!config.allowlist_names.contains_key("+14155550143"));
+    assert!(config.allow("+14155550142").is_ok());
+    assert!(config.allow("+14155550143").is_err());
+
+    let db = Db::open(Connection::open_in_memory().unwrap()).unwrap();
+    db.configure(&config).unwrap();
+    assert_eq!(db.config().unwrap(), config);
+    let mut removed = config;
+    removed.allowlist.clear();
+    assert!(removed.validate().unwrap().allowlist_names.is_empty());
+}
+
+#[test]
+fn allowed_number_names_are_bounded_and_unambiguous() {
+    let mut config = review(true).config;
+    config
+        .allowlist_names
+        .insert("+14155550142".into(), "x".repeat(101));
+    assert!(config.clone().validate().is_err());
+    config
+        .allowlist_names
+        .insert("+14155550142".into(), "Bad\nname".into());
+    assert!(config.clone().validate().is_err());
+    config
+        .allowlist_names
+        .insert("+14155550142".into(), "One".into());
+    config
+        .allowlist_names
+        .insert("+1 (415) 555-0142".into(), "Two".into());
+    assert!(config.validate().is_err());
+}
 #[test]
 fn limits_cannot_be_disabled() {
     for value in [0., -1., f64::NAN, f64::INFINITY] {

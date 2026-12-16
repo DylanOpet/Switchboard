@@ -1,7 +1,7 @@
-import { Button, Field, Problem } from "./Controls";
+import { Button, Field, Problem, showSaveSuccess } from "./Controls";
 import { useState } from "react";
 import { LockKeyhole, Mic2, Eye, EyeOff } from "lucide-react";
-import { Dialog } from "./Common";
+import { Dialog, EmptyState } from "./Common";
 import { IdentityFields } from "./SetupFields";
 import {
   api,
@@ -41,21 +41,24 @@ export function Profile({
   const [details, setDetails] = useState<PrivateDetails | null>(null);
   const [hidden, hide] = useState(true);
   const [pending, wait] = useState(false);
+  const [complete, markSaved] = useState(false);
   const [error, fail] = useState("");
   const { revision, available } = profile;
+  const noDetails = hidden && !details && !available.length;
   async function run(save: boolean) {
     if (pending) return;
     wait(true);
     fail("");
     try {
       if (save) {
-        saved(
-          await api<ProfileSummary>("save_profile", {
-            revision,
-            identity,
-            details,
-          }),
-        );
+        const result = await api<ProfileSummary>("save_profile", {
+          revision,
+          identity,
+          details,
+        });
+        markSaved(true);
+        await showSaveSuccess();
+        saved(result);
       } else {
         setDetails(await api<PrivateDetails>("profile_details", { revision }));
         hide(false);
@@ -85,10 +88,6 @@ export function Profile({
           Public introduction
         </h3>
         <IdentityFields identity={identity} change={setIdentity} />
-        <p className="muted">
-          The introduction and a short reason may be heard by people, call
-          screeners and voicemail. Set the reason in the composer.
-        </p>
         <section className="verification">
           <div className="flex items-center justify-between gap-2">
             <h3>
@@ -110,7 +109,17 @@ export function Profile({
                     : "Add private details"}
             </Button>
           </div>
-          {hidden ? (
+          {noDetails ? (
+            <div className="empty-state-surface profile-empty">
+              <EmptyState
+                icon={<LockKeyhole />}
+                title="No private details yet."
+              >
+                Add details like your birthday to share on calls with your
+                approval.
+              </EmptyState>
+            </div>
+          ) : hidden ? (
             <p
               className={
                 available.length && !details
@@ -153,12 +162,14 @@ export function Profile({
               </div>
             )
           )}
-          <p className="muted">
-            {native && "Saved in your operating system’s credential store. "}
-            Choose individual details in review or send one during a live call.
-            Each new call starts with none selected. Spoken details can appear
-            in transcripts.
-          </p>
+          {!noDetails && (
+            <p className="muted">
+              {native && "Saved in your operating system’s credential store. "}
+              Choose individual details in review or send one during a live
+              call. Each new call starts with none selected. Spoken details can
+              appear in transcripts.
+            </p>
+          )}
         </section>
       </div>
       {error && <Problem className="dialog-error">{error}</Problem>}
@@ -170,6 +181,8 @@ export function Profile({
           className="primary"
           disabled={pending || !identity.assistant.trim()}
           pending={pending}
+          saved={complete}
+          savedText="Profile saved"
           pendingText="Saving…"
           onClick={() => run(true)}
         >

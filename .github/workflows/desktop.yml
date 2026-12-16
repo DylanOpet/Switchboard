@@ -65,6 +65,7 @@ jobs:
       - run: npx playwright install chromium
       - run: npm run test:browser
       - run: npm run test:setup
+      - run: npm run test:voices
       - run: npm run test:bundle
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
@@ -144,6 +145,13 @@ jobs:
           **Windows x64** · [Install and try the simulator]($guide/getting-started.md) · [Build from source]($guide/development.md)
 
           Download **$installer** and **SHA256SUMS.txt** below. The installer is unsigned. [Compare the SHA-256 checksum]($guide/development.md#verify-a-download) before running it.
+
+          ### New in 0.5.0
+
+          - Preview assistant voices and follow five animated Telnyx walkthroughs. Save and resume setup on the same screen.
+          - Add names to allowed numbers and review them in **Settings → Allowed numbers**.
+          - Search transcripts and jump from a call highlight or next step to its source. Try four summary examples in the simulator.
+          - Turn on optional AI recaps under **Settings → Privacy**. This sends spoken dialogue to OpenAI for a separate paid summary. It starts off.
 
           ### Your first minute
 

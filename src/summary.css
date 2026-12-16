@@ -126,7 +126,7 @@ dialog.call-summary {
   gap: 8px;
   font-size: 16px;
   margin-top: 6px;
-  color: var(--secondary);
+  color: var(--mint);
 }
 .identity > div svg {
   width: 16px;
@@ -146,7 +146,7 @@ dialog.call-summary {
 .facts {
   display: flex;
   flex-direction: column;
-  gap: var(--space);
+  gap: 8px;
 }
 .key-fact {
   flex-direction: row;
@@ -154,13 +154,10 @@ dialog.call-summary {
   align-items: center;
   gap: 16px;
   min-height: 112px;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 16px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-}
-.key-fact.appointment {
-  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
 }
 .fact-symbol {
   flex: none;
@@ -235,6 +232,7 @@ dialog.call-summary {
 }
 .call-summary .stamp:hover:enabled,
 .call-summary .stamp:focus-visible {
+  padding-left: 4px;
   background: var(--tint);
   color: var(--accent);
 }
@@ -285,15 +283,13 @@ dialog.call-summary {
 .fact-status svg:not(.safe) {
   color: var(--caution);
 }
-.minor-fact,
-.fact-heading {
+.minor-fact {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
 }
-.minor-fact > svg,
-.fact-heading > svg {
+.minor-fact > svg {
   flex: none;
   color: var(--secondary);
   width: 18px;
@@ -308,8 +304,7 @@ dialog.call-summary {
   color: var(--secondary);
   line-height: 1.5;
 }
-.minor-fact h4,
-.fact-heading {
+.minor-fact h4 {
   font-size: 16px;
   letter-spacing: -0.012em;
   font-weight: 550;
@@ -317,20 +312,6 @@ dialog.call-summary {
 }
 .minor-fact h4 {
   margin-bottom: 4px;
-}
-.facts:has(.numbered) {
-  gap: 12px;
-}
-.fact-heading {
-  margin-top: 4px;
-}
-.task-index {
-  width: 18px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  line-height: 21px;
 }
 .minor-fact .stamp {
   align-self: flex-start;
@@ -421,8 +402,9 @@ dialog.call-summary {
   background: none;
   border: none;
   font-size: 14px;
-  height: 32px;
-  padding: 0;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 0 0;
   color: var(--accent);
   gap: 4px;
 }
@@ -441,8 +423,8 @@ dialog.call-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: var(--space) var(--gutter) 16px;
+  gap: 20px;
+  padding: var(--space) var(--gutter) 20px;
   flex: none;
 }
 .thread-tools h3 {
@@ -523,7 +505,7 @@ dialog.call-summary {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 0 var(--gutter) var(--space);
+  padding: 8px var(--gutter) var(--space);
 }
 .message {
   width: fit-content;
@@ -533,8 +515,12 @@ dialog.call-summary {
   min-width: 0;
   --body: var(--raised);
 }
-.thread-list:has(.message:nth-child(5)) {
-  gap: 12px;
+.summary-tasks li > span.flex-1 {
+  white-space: normal;
+  color: var(--secondary);
+}
+.summary-tasks li .stamp {
+  margin-right: 0;
 }
 .message[data-continuation] {
   margin-top: -6px;
@@ -551,7 +537,7 @@ dialog.call-summary {
   --body: var(--action);
 }
 .from-Operator {
-  align-self: center;
+  align-self: flex-end;
   --body: #302c3d;
 }
 .speaker {
@@ -565,11 +551,8 @@ dialog.call-summary {
 .from-Assistant .speaker {
   justify-content: flex-end;
 }
-.from-Operator [data-slot="message-content"] {
-  align-items: center;
-}
 .from-Operator .speaker {
-  justify-content: center;
+  justify-content: flex-end;
   color: #d4c6ff;
 }
 .speaker .instruction-receipt {
@@ -851,7 +834,7 @@ dialog.call-summary {
     background: var(--raised);
   }
   .thread-tools {
-    padding-block: 12px;
+    padding-top: 12px;
   }
   .identity h3 {
     font-size: 21px;

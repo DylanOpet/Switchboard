@@ -1,0 +1,84 @@
+.summary-scroller {
+  flex: 1;
+  min-height: 0;
+}
+.summary-scroller .thread-list {
+  height: 100%;
+}
+.summary-turns {
+  gap: 24px;
+  padding-inline: 16px;
+}
+.message.from-Operator + .message.from-Assistant {
+  margin-block-start: 16px;
+}
+.live-thread .message[data-continuation] .speaker {
+  padding-bottom: 8px;
+}
+.instruction-receipt svg {
+  color: var(--action);
+}
+.instruction-receipt svg path {
+  stroke: white;
+}
+.live-thread .lines,
+.summary-scroller .thread-list,
+.call-summary .recap-pane {
+  scrollbar-width: none;
+}
+.message .speaker {
+  align-items: center;
+  padding-bottom: 8px;
+}
+.message.from-Assistant .speaker > :is(svg, strong) {
+  color: var(--accent);
+}
+.message.from-Remote .speaker > :is(svg, strong) {
+  color: var(--mint);
+}
+.speaker > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  stroke-width: 1.8;
+}
+.message[data-continuation]:not(.located) .speaker > svg {
+  display: none;
+}
+.message .bubble,
+.live-thread .message .bubble {
+  border-radius: 16px;
+}
+.message.from-Assistant .bubble,
+.live-thread .message.from-Assistant .bubble {
+  border-bottom-right-radius: 6px;
+}
+.message.from-Remote .bubble,
+.live-thread .message.from-Remote .bubble {
+  border-bottom-left-radius: 6px;
+}
+.message.from-Operator .bubble {
+  border-radius: 12px;
+  text-align: right;
+}
+.transcript-stream .transcript-stream-text {
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+.transcript-new-text {
+  animation: transcript-reveal 120ms ease-out;
+}
+@keyframes transcript-reveal {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transcript-new-text {
+    animation: none;
+  }
+}

@@ -5,9 +5,9 @@ import {
   AlertContent,
   AlertIcon,
 } from "@/components/motion/alert";
+import { TodoList } from "@/components/agents/todo-list";
 import { ApprovalCard } from "@/components/agents/approval-card";
 import {
-  Fragment,
   useState,
   useEffect,
   useLayoutEffect,
@@ -21,6 +21,7 @@ import { CopyButton } from "@/components/motion/copy-button";
 import { MessageGroup } from "@/components/agents/message";
 import { AgentProgress } from "@/components/agents/loading-states/agent-progress";
 import { follows, Utterance } from "./Transcript";
+import { MessageScroller } from "@/components/agents/message-scroller";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
@@ -198,105 +199,119 @@ function Facts({
     first.kind === "appointment"
       ? appointmentDay(row.started, first.quote)
       : null;
-  const tasks = others.filter((h) => h.kind === "task");
-  const rest = [...others.filter((h) => h.kind !== "task"), ...tasks];
+  const tasks = items.filter((h) => h.kind === "task");
+  const rest = others.filter((h) => h.kind !== "task");
   const good = /^applied|^confirmed|^completed|^booked\b/i.test(first.status);
   return (
     <div className="facts">
-      <Card className={"key-fact " + first.kind}>
-        <div className="fact-symbol" aria-hidden="true">
-          {day ? (
-            <time>
-              <span>
-                {day.toLocaleDateString("en-US", { weekday: "short" })}
-              </span>
-              <strong>{day.getDate()}</strong>
-            </time>
-          ) : (
-            <Icon strokeWidth={1.55} />
-          )}
-        </div>
-        <div className="fact-copy">
-          <div className="fact-label">
-            <span>{first.label}</span>
-            <Stamp
-              h={first}
-              lines={lines}
-              jump={jump}
-              current={first === selected}
-            />
-          </div>
-          <div
-            className={
-              "fact-main" +
-              (first.value.length > 19
-                ? " long"
-                : first.value.length > 10
-                  ? " medium"
-                  : "")
-            }
-          >
-            <strong>
-              {first.kind === "appointment" && !row.live && !day
-                ? "Friday, "
-                : ""}
-              {first.value}
-            </strong>
-            {copyable(first) && (
-              <CopyValue text={first.value} label={first.label} />
+      {first.kind !== "task" && (
+        <Card className={"key-fact " + first.kind}>
+          <div className="fact-symbol" aria-hidden="true">
+            {day ? (
+              <time>
+                <span>
+                  {day.toLocaleDateString("en-US", { weekday: "short" })}
+                </span>
+                <strong>{day.getDate()}</strong>
+              </time>
+            ) : (
+              <Icon strokeWidth={1.55} />
             )}
           </div>
-          {first.status && (
-            <div className="fact-status">
-              {good ? (
-                <CircleCheck className="safe" />
-              ) : ["appointment", "ticket", "cancellation"].includes(
-                  first.kind,
-                ) ? (
-                <Circle />
-              ) : null}
-              {first.status}
+          <div className="fact-copy">
+            <div className="fact-label">
+              <span>{first.label}</span>
+              <Stamp
+                h={first}
+                lines={lines}
+                jump={jump}
+                current={first === selected}
+              />
             </div>
-          )}
-        </div>
-      </Card>
+            <div
+              className={
+                "fact-main" +
+                (first.value.length > 19
+                  ? " long"
+                  : first.value.length > 10
+                    ? " medium"
+                    : "")
+              }
+            >
+              <strong>
+                {first.kind === "appointment" && !row.live && !day
+                  ? "Friday, "
+                  : ""}
+                {first.value}
+              </strong>
+              {copyable(first) && (
+                <CopyValue text={first.value} label={first.label} />
+              )}
+            </div>
+            {first.status && (
+              <div className="fact-status">
+                {good ? (
+                  <CircleCheck className="safe" />
+                ) : ["appointment", "ticket", "cancellation"].includes(
+                    first.kind,
+                  ) ? (
+                  <Circle />
+                ) : null}
+                {first.status}
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
       {rest.map((item, i) => {
         const DetailIcon = glyph(item);
-        const numbered = item.kind === "task" && tasks.length > 1;
         return (
-          <Fragment key={i}>
-            {numbered && item === tasks[0] && (
-              <div className="fact-heading">
-                <CornerDownRight />
-                Next steps
+          <div className="minor-fact" key={i}>
+            <DetailIcon />
+            <div>
+              <h4>{item.label}</h4>
+              <div className={item.kind === "reference" ? "code-value" : ""}>
+                {item.value}
+                {copyable(item) && (
+                  <CopyValue text={item.value} label={item.label} />
+                )}
               </div>
-            )}
-            <div className={"minor-fact" + (numbered ? " numbered" : "")}>
-              {numbered ? (
-                <span className="task-index">{tasks.indexOf(item) + 1}</span>
-              ) : (
-                <DetailIcon />
-              )}
-              <div>
-                {!numbered && <h4>{item.label}</h4>}
-                <div className={item.kind === "reference" ? "code-value" : ""}>
-                  {item.value}
-                  {copyable(item) && (
-                    <CopyValue text={item.value} label={item.label} />
-                  )}
-                </div>
-                {item.status && <small className="muted">{item.status}</small>}
-              </div>
+              {item.status && <small className="muted">{item.status}</small>}
+            </div>
+            <Stamp
+              h={item}
+              lines={lines}
+              jump={jump}
+              current={item === selected}
+            />
+          </div>
+        );
+      })}
+      {tasks.length > 0 && (
+        <TodoList
+          className="summary-tasks"
+          title={tasks.length === 1 ? tasks[0].label : "Next steps"}
+          items={tasks.map((item, index) => ({
+            id: String(index),
+            title: (
+              <>
+                {item.value}
+                {item.status && (
+                  <small className="muted block">{item.status}</small>
+                )}
+              </>
+            ),
+            detail: (
               <Stamp
                 h={item}
                 lines={lines}
                 jump={jump}
                 current={item === selected}
               />
-            </div>
-          </Fragment>
-        );
-      })}
+            ),
+          }))}
+        />
+      )}
     </div>
   );
 }
@@ -335,7 +350,7 @@ function Thread({
   const [hit, setHit] = useState(0);
   const matches = useMemo(() => findMatches(lines, search), [lines, search]);
   const reduced = useReducedMotion();
-  const messages = useRef<HTMLDivElement>(null);
+  const messages = useRef<HTMLElement>(null);
   const active = search.trim() ? matches[hit] : selected?.line;
   const input = useRef<HTMLInputElement>(null);
   const step = (inc: number) => {
@@ -369,7 +384,7 @@ function Thread({
   useEffect(() => {
     if (active === undefined) return;
     const parent = messages.current;
-    const match = parent?.children[active] as HTMLElement | undefined;
+    const match = parent?.querySelector<HTMLElement>("#utterance-" + active);
     if (!parent || !match) return;
     // Wait until the containing dialog is top-layer and has real dimensions.
     const frame = requestAnimationFrame(() => {
@@ -470,31 +485,40 @@ function Thread({
           )}
         </div>
       </div>
-      <MessageGroup
-        className="thread-list"
-        ref={messages}
-        role="region"
-        tabIndex={0}
-        aria-label="Conversation messages"
+      <MessageScroller
+        className="summary-scroller"
+        viewportClassName="thread-list"
+        viewportRef={messages}
+        viewportProps={{ tabIndex: 0 }}
+        label="Conversation messages"
+        followOutput={false}
+        navigation="rail"
+        navigationLabel="Navigate conversation"
+        labels={{
+          goToUser: "Go to message {index} of {total}",
+          goToAssistant: "Go to message {index} of {total}",
+        }}
       >
-        {lines.map((l, i) => (
-          <Utterance
-            key={i}
-            id={"utterance-" + i}
-            role={l.role}
-            name={name}
-            ms={l.ms}
-            continuation={follows(lines[i - 1], l)}
-            tail={!follows(l, lines[i + 1])}
-            located={active === i}
-          >
-            {marked(
-              l.text,
-              search.trim() || (active === i ? selected?.quote || "" : ""),
-            )}
-          </Utterance>
-        ))}
-      </MessageGroup>
+        <MessageGroup className="summary-turns" spacing="default">
+          {lines.map((l, i) => (
+            <Utterance
+              key={i}
+              id={"utterance-" + i}
+              role={l.role}
+              name={name}
+              ms={l.ms}
+              continuation={follows(lines[i - 1], l)}
+              tail={!follows(l, lines[i + 1])}
+              located={active === i}
+            >
+              {marked(
+                l.text,
+                search.trim() || (active === i ? selected?.quote || "" : ""),
+              )}
+            </Utterance>
+          ))}
+        </MessageGroup>
+      </MessageScroller>
     </section>
   );
 }
@@ -504,6 +528,7 @@ type Props = {
   lines: Line[];
   close: () => void;
   save?: () => Promise<void>;
+  requestSave?: boolean;
   changed: () => void;
   setup?: () => void;
   previewExample?: (key: Scenario) => Promise<void>;
@@ -513,11 +538,14 @@ export function Summary({
   lines,
   close,
   save,
+  requestSave,
   changed,
   setup,
   previewExample,
 }: Props) {
-  const [confirm, set] = useState(""),
+  const [confirm, set] = useState(
+      requestSave && save && !row.saved ? "save" : "",
+    ),
     [error, fail] = useState(""),
     [pending, wait] = useState(false);
   const [search, setSearch] = useState("");
@@ -955,13 +983,16 @@ export function Summary({
                 ? "In memory only"
                 : "Not stored"}
           </span>
-          {save && !!lines.length && !row.saved && (
+          {save && !!lines.length && (
             <Button
               data-action="save"
-              disabled={pending}
+              disabled={pending || row.saved}
+              saved={row.saved}
+              savedText="Transcript saved"
+              statefulIcon={<Save />}
+              statefulIconPosition="start"
               onClick={() => action("save")}
             >
-              <Save />
               Save transcript
             </Button>
           )}

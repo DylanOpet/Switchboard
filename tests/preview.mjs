@@ -69,12 +69,27 @@ try {
   assert.equal(await surface(btn("End call")), await surface(btn("Transfer")));
   await audit();
   await btn("Profile").click();
+  await dialog.getByRole("heading", { name: "Public introduction" }).waitFor();
   await dialog.getByLabel("Calling for").fill("Alex Reed");
   await btn("Add private details").click();
+  assert.equal(
+    await dialog.getByLabel("Calling for").inputValue(),
+    "Alex Reed",
+  );
   await dialog.getByLabel("Email address").fill("private@example.com");
   await dialog.getByLabel("Date of birth").fill("1990-04-08");
   await btn("Hide details").click();
   assert.equal(await dialog.getByLabel("Email address").count(), 0);
+  assert.equal(
+    await dialog.getByLabel("Calling for").inputValue(),
+    "Alex Reed",
+  );
+  await btn("Show details").click();
+  assert.equal(
+    await dialog.getByLabel("Email address").inputValue(),
+    "private@example.com",
+  );
+  await btn("Hide details").click();
   await btn("Save profile").click();
   await btn("Profile").click();
   await dialog.getByText("Date of birth · Email address").waitFor();

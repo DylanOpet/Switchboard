@@ -17,7 +17,7 @@ import {
   type Row,
 } from "./model";
 import { example, scenarios } from "./recap";
-import { firstRun, type Prefs } from "./setup";
+import { firstRun, steps, type Prefs } from "./setup";
 let prefs = firstRun;
 let config = defaults,
   review: Review | undefined,
@@ -332,10 +332,13 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
   );
 }
 
-// A link to an offline example for design reviews. Only these four bundled
-// conversations are accepted, and this module never ships in the desktop app.
+// Preview links can only open bundled samples or known setup steps.
 if (typeof window !== "undefined") {
-  const requested = new URLSearchParams(window.location.search).get("example");
-  const sample = scenarios.find((s) => s === requested);
+  const params = new URLSearchParams(window.location.search);
+  const sample = scenarios.find((s) => s === params.get("example"));
   if (sample) preview("example_summary", { scenario: sample });
+  else {
+    const stage = steps.find((id) => id === params.get("setup"));
+    if (stage) prefs = { ...firstRun, step: stage };
+  }
 }

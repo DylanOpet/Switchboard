@@ -125,6 +125,15 @@ try {
     "give us a call",
   );
   await checkSource("00:28");
+  const taskList = dialog.locator(".summary-tasks");
+  const taskToggle = taskList
+    .getByRole("button", { name: /Next step/i })
+    .first();
+  await taskToggle.click();
+  await taskList.getByRole("listitem").waitFor({ state: "hidden" });
+  await taskToggle.click();
+  await taskList.getByRole("listitem").waitFor();
+  await checkSource("00:28");
   const search = dialog.getByLabel("Find in call");
   await search.fill("friday");
   assert.equal(await linked.count(), 0);

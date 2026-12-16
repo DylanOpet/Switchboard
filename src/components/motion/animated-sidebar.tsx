@@ -528,9 +528,9 @@ export const AnimatedSidebarGroupContent = forwardRef<
 
 export const AnimatedSidebarMenu = forwardRef<
   HTMLUListElement,
-  HTMLAttributes<HTMLUListElement>
+  HTMLAttributes<HTMLUListElement> & { hoverClassName?: string }
 >(function AnimatedSidebarMenu(
-  { children, className, ...props },
+  { children, className, hoverClassName, ...props },
   forwardedRef,
 ) {
   return (
@@ -539,7 +539,7 @@ export const AnimatedSidebarMenu = forwardRef<
       ref={forwardedRef as React.Ref<HTMLElement>}
       as="ul"
       inset={0}
-      pillClassName="rounded-full bg-muted/70"
+      pillClassName={hoverClassName ?? "rounded-full bg-muted/70"}
       pillContainerClassName="inset-y-auto top-0 h-9"
       data-slot="sidebar-menu"
       className={cn("flex w-full min-w-0 list-none flex-col gap-0.5", className)}
