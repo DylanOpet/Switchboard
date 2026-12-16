@@ -80,6 +80,10 @@ If Telnyx requests proof of phone ownership, follow its [Verified Numbers instru
 
 **Review expired.** Close the review and review the call again. A review is single-use and expires after two minutes. Changing settings, credentials or the profile also invalidates it.
 
+**The phone rang after Switchboard showed Connected.** A call screener can answer the network leg first. Look for a name-and-reason prompt in the transcript. A quiet line after that prompt triggers the [screening timer](call-controls.md#when-a-screener-answers). Choose **Keep waiting** if you expect a delay. If someone is talking and the app still shows a screener, choose **Person answered**.
+
+**No voicemail was left.** Check the [reviewed voicemail action](call-controls.md#preview-a-voicemail) and the summary. The app needs a recognizable mailbox prompt and a distinct tone. A screener, silence, a missing transcription or an unrecognized tone can all prevent a message. On a quiet mailbox without a tone the app hangs up after 20 seconds. Check the receiving phone before considering another call.
+
 **The call ended early.** Look at the reason in History and check **Settings → Limits**. The timer includes dialing and ringing. The estimated spend limit is independent of time, and the app also stops unanswered ringing after three minutes. Include the carrier rate when choosing a realistic budget. Check the profile’s daily limit separately.
 
 **The final estimate changed.** While the call is running, Switchboard uses the greater of elapsed time and reported usage for both rates. When available, the final estimate uses OpenAI’s reported voice seconds plus the carrier rate for the connected time. For example, 30 active and connected minutes at $0.05 for voice plus a hypothetical $0.01 carrier rate would cost about $1.80. A $1.50 estimated budget would stop the call around 25 minutes at that combined rate. Check both providers’ billing records for actual charges.

@@ -173,6 +173,148 @@ fn instructions_and_tones_use_live_commands() {
 fn receive(c: &mut Call, v: Value) -> Outcome {
     event(c, &v, &mut HashMap::new(), &mut None)
 }
+
+#[test]
+fn quiet_context_is_correlated_without_splitting_a_turn_or_becoming_an_instruction() {
+    let mut c = new_call();
+    c.answer();
+    let mut pending = HashMap::new();
+    let msg = send_control(
+        &mut c,
+        Control::Context("Prefer a morning.".into()),
+        &mut pending,
+    )
+    .unwrap();
+    assert_eq!(msg["type"], "session.thinking.append");
+    assert_eq!(msg["content"], "Prefer a morning.");
+    assert!(msg["delegation_id"].is_null());
+    let key = msg["event_id"].as_str().unwrap();
+    let ack = json!({"type":"session.thinking.appended","client_event_id":key,"event_id":"ack_1"});
+    for wrong in [
+        json!({"type":"session.instructions.appended","client_event_id":key}),
+        json!({"type":"session.thinking.appended","client_event_id":"other_note"}),
+        json!({"type":"session.thinking.appended","client_event_id":key,"session_id":"live_other"}),
+    ] {
+        event(&mut c, &wrong, &mut pending, &mut None);
+    }
+    assert!(c.view.lines.is_empty());
+    assert_eq!(pending.len(), 1);
+    c.line("Assistant", "May I", 0, 320, true);
+    c.tick(7200);
+    event(&mut c, &ack, &mut pending, &mut None);
+    event(&mut c, &ack, &mut pending, &mut None);
+    event(
+        &mut c,
+        &json!({"type":"session.thinking.appended","client_event_id":key}),
+        &mut pending,
+        &mut None,
+    );
+    assert!(pending.is_empty());
+    assert_eq!(c.last_end, 320);
+    c.line("Assistant", " check?", 320, 650, true);
+    assert_eq!(c.view.lines.len(), 2);
+    assert_eq!(c.view.row.assistant_turns, 1);
+    assert_eq!(c.view.lines[0].text, "May I check?");
+    assert_eq!(c.view.lines[1].role, "Context");
+    let msg = send_control(
+        &mut c,
+        Control::Context("Another note".into()),
+        &mut pending,
+    )
+    .unwrap();
+    let err = json!({"type":"error","error":{"client_event_id":msg["event_id"],"message":"untrusted content"}});
+    assert!(matches!(
+        event(&mut c, &err, &mut pending, &mut None),
+        Outcome::Continue
+    ));
+    assert!(pending.is_empty());
+    assert_eq!(c.view.lines.len(), 2);
+    assert_eq!(c.view.row.phase, Phase::Connected);
+    assert!(!c.view.notice.contains("untrusted content"));
+    assert!(!serde_json::to_string(&c.view.row)
+        .unwrap()
+        .contains("Prefer a morning"));
+    c.line("Remote", "We have an opening.", 7300, 7500, true);
+    c.view.row.phase = Phase::Ended;
+    let speech = crate::recap::prepare(&mut c).unwrap();
+    assert!(!serde_json::to_string(&speech)
+        .unwrap()
+        .contains("Prefer a morning"));
+}
+
+#[test]
+fn reflected_mailbox_beep_requests_only_the_reviewed_script_once() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use tokio::sync::{mpsc, watch};
+    let mut r = review(true);
+    r.config.allowlist.push("+14155550163".into());
+    r.draft.voicemail.mode = crate::voicemail::Mode::Custom;
+    r.draft.voicemail.message = "A private draft made public at review".into();
+    r.draft.voicemail.callback = "+14155550163".into();
+    let r = Review::new(r.draft, r.config).unwrap();
+    let wire = body(&r, &secrets()).unwrap().to_string();
+    assert!(!wire.contains("private draft") && !wire.contains("0163"));
+    let (tx, mut rx) = mpsc::channel(4);
+    let mut c = Call::new(&r, watch::channel(false).0, tx);
+    let mut pending = HashMap::new();
+    receive(&mut c, json!({"type":"transport.answered"}));
+    receive(
+        &mut c,
+        json!({"type":"session.input_transcript.delta","delta":"Hello, please leave a message after the tone."}),
+    );
+    assert!(!c.view.capturing);
+    c.tick(1300);
+    assert!(send_control(&mut c, Control::Context("wait".into()), &mut pending).is_none());
+    assert!(send_control(
+        &mut c,
+        Control::Instruction("Read it now".into()),
+        &mut pending
+    )
+    .is_none());
+    assert!(rx.try_recv().is_err());
+    let tone = (0..7200)
+        .map(|i| ((i as f32 * std::f32::consts::TAU / 24.).sin() * 8400.) as i16)
+        .chain(std::iter::repeat_n(0, 2400))
+        .flat_map(i16::to_le_bytes)
+        .collect::<Vec<_>>();
+    let frame = json!({"type":"session.input_audio.append","event_id":"beep","audio":STANDARD.encode(tone)});
+    receive(&mut c, frame.clone());
+    c.tick(1650);
+    let message = send_control(&mut c, rx.try_recv().unwrap(), &mut pending).unwrap();
+    assert_eq!(message["type"], "session.instructions.append");
+    assert!(message["content"]
+        .as_str()
+        .unwrap()
+        .contains(r.voicemail_preview.as_deref().unwrap()));
+    assert!(message["content"]
+        .as_str()
+        .unwrap()
+        .contains("+1 (415) 555-0163"));
+    assert!(send_control(&mut c, Control::Voicemail, &mut pending).is_none());
+    receive(&mut c, frame);
+    c.tick(3500);
+    assert!(rx.try_recv().is_err());
+    event(
+        &mut c,
+        &json!({"type":"session.instructions.appended","client_event_id":message["event_id"]}),
+        &mut pending,
+        &mut None,
+    );
+    assert_eq!(c.view.row.assistant_turns, 0);
+    assert_eq!(c.view.row.pickup, crate::pickup::Pickup::SendingMessage);
+    receive(
+        &mut c,
+        json!({"type":"session.output_audio.delta","delta":"/38="}),
+    );
+    c.tick(7100);
+    assert_eq!(c.view.row.phase, Phase::Ending);
+    assert!(c.view.row.reason.contains("Delivery unconfirmed"));
+    c.view.row.phase = Phase::Ended;
+    assert!(crate::recap::prepare(&mut c).is_none());
+    assert!(!serde_json::to_string(&c.snapshot())
+        .unwrap()
+        .contains("0163"));
+}
 #[test]
 fn replay_does_not_duplicate_or_regress() {
     let mut c = new_call();
@@ -562,10 +704,14 @@ async fn loopback(disconnect: bool) {
         profile.details.email = "office@example.com".into();
         let detail = lock(&peer).call().detail(Field::Email, profile).unwrap();
         tx.send(detail).await.unwrap();
+        tx.send(Control::Context("Prefer Thursday.".into()))
+            .await
+            .unwrap();
         for (index, expected) in [
             "transport.dtmf.send",
             "session.instructions.append",
             "session.instructions.append",
+            "session.thinking.append",
         ]
         .into_iter()
         .enumerate()
@@ -576,8 +722,12 @@ async fn loopback(disconnect: bool) {
                     let value: Value = serde_json::from_str(&text).unwrap();
                     assert_eq!(value["type"], expected);
                     assert_eq!(text.contains("office@example.com"), index == 2);
+                    assert_eq!(text.contains("Prefer Thursday."), index == 3);
                     let kind = if expected.starts_with("transport") {
                         "transport.dtmf.sent"
+                    } else if index == 3 {
+                        assert_eq!(value["delegation_id"], Value::Null);
+                        "session.thinking.appended"
                     } else {
                         "session.instructions.appended"
                     };
@@ -632,9 +782,11 @@ async fn loopback(disconnect: bool) {
         assert_eq!(finish.0, Phase::Ended, "{}", finish.1);
         assert_eq!(view.row.usage, Some(30.));
         assert!(view.row.finalized);
-        assert_eq!(view.lines.len(), 2);
+        assert_eq!(view.lines.len(), 3);
         assert_eq!(view.lines[0].role, "Operator");
         assert!(view.lines[1].text.contains("Approved email address"));
+        assert_eq!(view.lines[2].role, "Context");
+        assert_eq!(view.lines[2].text, "Prefer Thursday.");
         assert!(!serde_json::to_string(&view)
             .unwrap()
             .contains("office@example.com"));

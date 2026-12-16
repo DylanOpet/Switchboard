@@ -416,6 +416,75 @@ textarea:disabled {
 .intro-editor .disclosure-detail .sb-field {
   margin: 8px 4px 0;
 }
+.voicemail-editor {
+  margin-top: -10px;
+}
+.voicemail-editor .mail-mode {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: auto;
+}
+.voicemail-editor .disclosure [data-slot="collapsible-indicator"] {
+  margin-left: 0;
+}
+.voicemail-editor .disclosure-detail {
+  padding: 12px 3px 4px;
+}
+.voicemail-editor .field-name {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.voicemail-editor .field-name small {
+  display: block;
+  margin-top: 6px;
+}
+.mail-preview {
+  min-width: 0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  gap: 8px;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.mail-preview h4 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 550;
+  color: var(--accent);
+}
+.mail-preview h4 svg {
+  width: 17px;
+  height: 17px;
+}
+.mail-preview small,
+.voicemail-editor .field-name small:not(.warning) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.screening-setting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.screening-setting > div:first-child {
+  flex: 1 1 200px;
+}
+.screening-setting p {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.screening-setting .sb-choice {
+  flex: 0 1 152px;
+}
 .opening {
   padding: 2px 0 2px 12px;
   border-left: 2px solid var(--accent);
@@ -444,15 +513,26 @@ textarea:disabled {
   color: var(--muted);
   margin-bottom: 4px;
 }
-.empty-state-icon svg { width: 28px; height: 28px; }
+.empty-state-icon svg {
+  width: 28px;
+  height: 28px;
+}
 .greeting-guidance {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
 }
-.greeting-guidance > svg { color: var(--accent); flex: 0 0 16px; width: 16px; height: 16px; margin-top: 2px; }
-.greeting-guidance p { margin-top: 4px; }
+.greeting-guidance > svg {
+  color: var(--accent);
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.greeting-guidance p {
+  margin-top: 4px;
+}
 .profile h3 {
   display: flex;
   gap: 8px;
@@ -955,6 +1035,85 @@ button.stop-recording {
   font-weight: 550;
   color: var(--text);
 }
+.guidance {
+  flex: none;
+  min-width: 0;
+  container-type: inline-size;
+}
+.guidance-mode,
+.pickup-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.guidance-mode {
+  margin: 10px 0 0;
+}
+.guidance-mode + .instruction {
+  margin-top: 8px;
+}
+.guidance-mode > span {
+  margin-left: 8px;
+}
+.guidance-mode button,
+.pickup-status button {
+  height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--secondary);
+  border-radius: 8px;
+}
+.guidance-mode button svg {
+  width: 14px;
+  height: 14px;
+}
+.guidance-mode button:hover:enabled,
+.pickup-status button:hover:enabled {
+  background: var(--raised);
+}
+.guidance-mode button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.guidance[data-interrupt] .guidance-mode button[aria-pressed="true"] {
+  background: #ffd08517;
+  color: var(--caution);
+}
+.pickup-status {
+  flex: none;
+  margin: -4px 0 10px;
+  gap: 8px;
+}
+.pickup-status > span {
+  margin-right: auto;
+}
+.pickup-status time {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.pickup-status[data-warning] > span {
+  color: var(--caution);
+}
+.pickup-status button {
+  color: var(--accent);
+  background: var(--tint);
+}
+@container (max-width: 642px) {
+  .guidance-mode > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .instruction {
   min-height: 48px;
   margin-top: 12px;
@@ -1063,7 +1222,9 @@ dialog {
   overflow: auto;
   scrollbar-width: none;
 }
-html { scrollbar-gutter: stable; }
+html {
+  scrollbar-gutter: stable;
+}
 .call-waiting-symbol {
   color: #54545c;
   padding-bottom: 12px;
@@ -1071,7 +1232,11 @@ html { scrollbar-gutter: stable; }
   place-items: center;
   min-height: 56px;
 }
-.call-summary button[data-action="delete"] svg { width: 16px; height: 16px; flex: none; }
+.call-summary button[data-action="delete"] svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 dialog.wide {
   width: 630px;
 }
@@ -1401,21 +1566,24 @@ dialog::backdrop {
     height: 54px;
   }
   aside fieldset {
-    gap: 11px;
-    margin: 16px 0;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .voicemail-editor {
+    margin-top: -4px;
   }
   aside :is(input, .sb-choice-trigger, textarea) {
     font-size: 14px;
   }
   aside textarea {
-    height: 84px;
+    height: 76px;
   }
   .session {
-    margin-top: 16px;
+    margin-top: 12px;
     padding-top: 12px;
   }
   .session dl > div {
-    padding: 4px 0;
+    padding: 2px 0;
   }
   .session-title {
     margin-bottom: 0;

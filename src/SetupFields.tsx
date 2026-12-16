@@ -1,4 +1,4 @@
-import { Button, Field, Problem } from "./Controls";
+import { Button, Field, Choice, Problem } from "./Controls";
 import { RadioGroup, RadioGroupItem } from "@/components/motion/radio";
 import { DigitSwap } from "@/components/motion/digit-swap";
 import { StatusIcon } from "@/components/motion/status-icon";
@@ -631,6 +631,35 @@ export function Limits({
           : "plus your carrier rate"}
         . Actual charges may be higher.
       </p>
+      <div className="screening-setting">
+        <div>
+          <h4>Silence after call screening</h4>
+          <p className="muted">
+            Hang up after this much silence. Conversations and holds keep the
+            regular limit.
+          </p>
+        </div>
+        <Choice
+          label="Silence after call screening"
+          value={String(config.screeningSeconds ?? 90)}
+          onChange={(value) => change({ screeningSeconds: Number(value) })}
+          options={[
+            ...new Set([
+              45,
+              60,
+              90,
+              120,
+              180,
+              300,
+              config.screeningSeconds ?? 90,
+              0,
+            ]),
+          ].map((seconds) => ({
+            value: String(seconds),
+            label: seconds ? seconds + " seconds" : "Off",
+          }))}
+        />
+      </div>
     </div>
   );
 }

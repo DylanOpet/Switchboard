@@ -62,6 +62,7 @@ import {
   type Line,
 } from "./model";
 import { Dialog, Pairs } from "./Common";
+import { isMailbox, isScreening } from "./voicemail";
 import {
   scenarios,
   scenarioFor,
@@ -555,9 +556,23 @@ export function Summary({
   const scenario = scenarioFor(row, lines);
   const local = useMemo(() => localRecap(row, lines), [row, lines]);
   const data = state.state === "ready" ? state.data : local;
-  const items = data.highlights.filter((h) =>
-    lines[h.line]?.text.includes(h.quote),
-  );
+  const line = row.voicemailLine;
+  const spokenMessage: Highlight | undefined =
+    line !== undefined &&
+    isMailbox(row.pickup) &&
+    lines[line]?.role === "Assistant"
+      ? {
+          kind: "voicemail",
+          label: "voicemail",
+          value: lines[line].text,
+          line,
+          quote: "",
+          status: "",
+        }
+      : undefined;
+  const items = spokenMessage
+    ? [spokenMessage]
+    : data.highlights.filter((h) => lines[h.line]?.text.includes(h.quote));
   // The local result can be replaced by a recap while the sheet is open.
   // Reconcile by quote as several highlights can cite the same message.
   const selected = search.trim()
@@ -575,6 +590,14 @@ export function Summary({
       ? "No pickup"
       : time(Math.max(0, row.elapsed - row.connected));
   const status = row.reason || title(row.phase);
+  const mailbox = isMailbox(row.pickup);
+  const automated = mailbox || isScreening(row.pickup);
+  const mailboxHint =
+    row.pickup !== "leavingMessage" && row.pickup !== "sendingMessage"
+      ? "Switchboard didn’t request voicemail playback."
+      : /unconfirmed|rejected/i.test(status)
+        ? null
+        : "The mailbox doesn’t confirm delivery.";
   const showStatus =
     !scenario &&
     state.state !== "ready" &&
@@ -774,14 +797,49 @@ export function Summary({
               })}
             </p>
           </div>
-          {showStatus && (
-            <div
-              className={
-                uncertain || row.phase === "failed" ? "danger" : "muted"
-              }
-            >
-              {status}
-            </div>
+          {automated ? (
+            <Card className="mail-preview" size="compact">
+              <div className="flex justify-between items-center">
+                <h4>
+                  {mailbox ? <Voicemail /> : <Phone />}
+                  {mailbox ? "Voicemail" : "Call screening"}
+                </h4>
+                {spokenMessage && (
+                  <Stamp
+                    h={spokenMessage}
+                    current={!!selected}
+                    jump={jump}
+                    lines={lines}
+                  />
+                )}
+              </div>
+              {spokenMessage && (
+                <p className="mail-quote">“{spokenMessage.value}”</p>
+              )}
+              <p
+                className={
+                  uncertain || row.phase === "failed" ? "danger" : undefined
+                }
+              >
+                {status}
+              </p>
+              {row.live && mailbox && mailboxHint && (
+                <small>{mailboxHint}</small>
+              )}
+              {row.live && !mailbox && (
+                <small>No person was detected after screening.</small>
+              )}
+            </Card>
+          ) : (
+            showStatus && (
+              <div
+                className={
+                  uncertain || row.phase === "failed" ? "danger" : "muted"
+                }
+              >
+                {status}
+              </div>
+            )
           )}
           {transfer && <p className="warning">Transfer · {transfer}</p>}
           {state.state === "pending" && (
@@ -801,7 +859,7 @@ export function Summary({
               <p>{state.data.summary}</p>
             </div>
           )}
-          {items.length > 0 ? (
+          {automated ? null : items.length > 0 ? (
             <motion.div
               initial={{ y: 3 }}
               animate={{ y: 0 }}
@@ -937,7 +995,7 @@ export function Summary({
             description={
               approval === "save"
                 ? native
-                  ? "I have consent to save this transcript, including my instructions and any recap, on this device."
+                  ? "I have consent to save this transcript, including my context, instructions and any recap, on this device."
                   : "Keep the transcript in this browser preview? Reloading clears it."
                 : native
                   ? "Permanently delete this call, saved transcript, recap and local recordings?"

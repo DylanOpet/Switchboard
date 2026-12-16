@@ -28,6 +28,7 @@ import {
 import { example, scenarios } from "./recap";
 import { international } from "./setup";
 import { Check, Dialog, Pairs } from "./Common";
+import { MessagePreview, VoicemailEditor } from "./VoicemailEditor";
 import {
   busy,
   time,
@@ -89,7 +90,15 @@ export function Composer({
             autoComplete="off"
             placeholder="+1 (415) 555-0142"
             maxLength={32}
-            onChange={(value) => edit({ destination: value })}
+            onChange={(value) =>
+              edit({
+                destination: value,
+                voicemail:
+                  dest === international(value)
+                    ? draft.voicemail
+                    : { ...draft.voicemail, callback: "" },
+              })
+            }
           />
         </label>
         {draft.live && !call && dest && (
@@ -151,10 +160,17 @@ export function Composer({
             />
           </label>
           <p className="muted">
-            Use a short phrase like “appointment availability.” This may be
-            heard by a screener or voicemail.
+            Use a public topic like “appointment availability.” Screeners and
+            voicemail may hear it.
           </p>
         </Disclosure>
+        <VoicemailEditor
+          draft={draft}
+          identity={identity}
+          config={config}
+          disabled={locked}
+          onChange={(voicemail) => edit({ voicemail })}
+        />
         {draft.live && (
           <Check
             value={draft.record}
@@ -334,6 +350,9 @@ export function ReviewDialog({
                 onChange={setScenario}
                 options={[
                   { value: "conversation", label: "Standard conversation" },
+                  { value: "voicemail", label: "Voicemail · After screening" },
+                  { value: "screening", label: "Screening · Someone answers" },
+                  { value: "screeningTimeout", label: "Screening · No answer" },
                   ...scenarios.map((key) => ({
                     value: key,
                     label: example(key)?.label ?? title(key),
@@ -358,15 +377,23 @@ export function ReviewDialog({
             {d.live &&
               !d.topic &&
               "A short, general reason will be drawn from the objective. "}
-            {d.live
-              ? "The assistant is prompted to use the same opening for screening and voicemail."
-              : null}
+            {d.live && "A screener may hear this introduction."}
             {d.record &&
               (d.omitRecordingNotice
                 ? " Recording will start without a spoken notice."
                 : " The assistant will be asked to announce recording. Verify that you hear it.")}
           </p>
         )}
+        {(d.live || scenario === "voicemail") && (
+          <MessagePreview script={r.voicemailPreview} />
+        )}
+        {(d.live || scenario === "screeningTimeout") &&
+          (c.screeningSeconds ?? 90) > 0 && (
+            <p className="muted">
+              After screening, {c.screeningSeconds ?? 90} seconds of silence
+              ends the call. Choose Keep waiting during the call to extend it.
+            </p>
+          )}
         <Disclosure title="Assistant rules">
           <p>{r.greeting}</p>
           <p className="preserve mt-3">{r.rules}</p>
@@ -457,6 +484,7 @@ export function ReviewDialog({
               <Check value={confirm} set={setConfirm}>
                 I have permission to call and transcribe this destination. I
                 authorize this one paid call
+                {r.voicemailPreview ? " and the voicemail shown above" : ""}
                 {autoHandoff ? " and the optional paid transfer" : ""}.
               </Check>
             )}

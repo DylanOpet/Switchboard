@@ -9,6 +9,7 @@ pub(crate) fn review(live: bool) -> Review {
             voice: "marin".into(),
             objective: DEMO.into(),
             topic: String::new(),
+            voicemail: Default::default(),
             record: false,
             omit_recording_notice: false,
         },

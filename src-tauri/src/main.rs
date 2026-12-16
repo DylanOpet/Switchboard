@@ -4,12 +4,14 @@ mod domain;
 mod engine;
 mod examples;
 mod live;
+mod pickup;
 mod profile;
 mod provider;
 mod recap;
 mod setup;
 mod storage;
 mod vault;
+mod voicemail;
 
 use domain::*;
 use engine::{lock, Engine, Shared};
@@ -208,16 +210,43 @@ fn control(state: State<Shared>, id: String, kind: String, value: String) -> Res
     if c.view.row.phase != Phase::Connected {
         return Err("Wait for a connected call.".into());
     }
+    if kind == "keepWaiting" && value.is_empty() && c.view.screening_remaining.is_some() {
+        c.listener.keep_waiting();
+        c.view.screening_remaining = None;
+        return Ok(());
+    }
+    if kind == "personAnswered" && value.is_empty() {
+        return c.person_answered();
+    }
+    if c.listener.stage.automated()
+        && matches!(
+            kind.as_str(),
+            "transfer" | "callback" | "handoff" | "detail"
+        )
+    {
+        return Err("Wait for a person to answer before sharing details or transferring.".into());
+    }
+    if c.listener.stage.mailbox() && matches!(kind.as_str(), "context" | "instruct") {
+        return Err("Only the reviewed message can be sent during voicemail.".into());
+    }
     let cmd = match kind.as_str() {
-        "tone" if value.len() == 1 && "0123456789*#ABCD".contains(&value) => {
+        "tone"
+            if !c.listener.stage.mailbox()
+                && value.len() == 1
+                && "0123456789*#ABCD".contains(&value) =>
+        {
             Control::Tone(value.chars().next().unwrap())
         }
-        "instruct"
+        "instruct" | "context"
             if !value.trim().is_empty()
                 && value.len() <= 500
                 && !vault::looks_like_api_key(&value) =>
         {
-            Control::Instruction(value.trim().into())
+            if kind == "context" {
+                Control::Context(value.trim().into())
+            } else {
+                Control::Instruction(value.trim().into())
+            }
         }
         "transfer" => return c.queue_transfer(Some(&value)),
         "handoff" if value.is_empty() => return c.queue_transfer(None),
@@ -235,6 +264,7 @@ fn control(state: State<Shared>, id: String, kind: String, value: String) -> Res
     c.view.notice = match kind.as_str() {
         "detail" => "Sending selected detail…",
         "tone" => "Sending tone…",
+        "context" => "Sending context…",
         _ => "Sending instruction…",
     }
     .into();

@@ -98,7 +98,7 @@ impl Engine {
         review.check_fields(fields)?;
         self.available()?;
         if review.draft.live && scenario.is_some() {
-            return Err("Review a simulation to rehearse a handoff.".into());
+            return Err("Only simulations support rehearsals.".into());
         }
         review.rehearsal = scenario.unwrap_or_default();
         if let Some(example) = review.rehearsal.example() {
@@ -263,18 +263,126 @@ async fn rehearsal_has_no_credentials_dial_path_or_private_details() {
     }
 }
 
+#[cfg(test)]
+#[tokio::test]
+async fn native_rehearsals_run_without_a_live_transport() {
+    use crate::{
+        pickup::Pickup,
+        tests::{engine, review},
+    };
+    for scenario in [
+        Rehearsal::Screening,
+        Rehearsal::ScreeningTimeout,
+        Rehearsal::Voicemail,
+    ] {
+        let mut e = engine();
+        let r = review(false);
+        e.review = Some(r.clone());
+        let (_, mut w) = e
+            .start(&r.token, true, false, &[], false, Some(scenario))
+            .unwrap();
+        assert!(w.secrets.is_none());
+        let state = Arc::new(Mutex::new(e));
+        let drive = async {
+            let wait_for = async |pickup| {
+                while lock(&state).call().view.row.pickup != pickup {
+                    tokio::task::yield_now().await;
+                }
+            };
+            let advance = |ms| lock(&state).call().tick(ms);
+            // Keep the test clock independent of wall time and do not
+            // call launch(), which would create a real-time watchdog.
+            advance(2400);
+            wait_for(Pickup::Screening).await;
+            advance(7400);
+            wait_for(Pickup::Waiting).await;
+            lock(&state)
+                .call()
+                .controls
+                .try_send(Control::Context("Friday".into()))
+                .unwrap();
+            while lock(&state).call().view.lines.len() < 3 {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(lock(&state).call().view.row.assistant_turns, 1);
+            match scenario {
+                Rehearsal::ScreeningTimeout => {
+                    advance(97_400);
+                    assert_eq!(
+                        lock(&state).call().view.row.reason,
+                        "No answer after screening"
+                    );
+                }
+                Rehearsal::Screening => {
+                    advance(15_400);
+                    wait_for(Pickup::Conversation).await;
+                    advance(22_400);
+                    wait_for(Pickup::Hold).await;
+                    advance(30_400);
+                    wait_for(Pickup::Conversation).await;
+                    advance(41_400);
+                }
+                Rehearsal::Voicemail => {
+                    advance(13_400);
+                    wait_for(Pickup::Voicemail).await;
+                    advance(14_400);
+                    wait_for(Pickup::WaitingTone).await;
+                    advance(17_400);
+                    let mut next = 17_500;
+                    while lock(&state).call().view.row.pickup != Pickup::LeavingMessage {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                        next += 10;
+                        advance(next);
+                    }
+                    let v = lock(&state).call().snapshot();
+                    let index = v.row.voicemail_line.unwrap();
+                    assert_eq!(v.lines[index].text, r.voicemail_preview.unwrap());
+                    assert_eq!(v.row.assistant_turns, 2);
+                    advance(next + 4900);
+                }
+                _ => unreachable!(),
+            }
+        };
+        let (finish, ()) = tokio::time::timeout(Duration::from_secs(4), async {
+            tokio::join!(simulate(&state, &mut w), drive)
+        })
+        .await
+        .unwrap();
+        assert_eq!(finish.0, Phase::Ended);
+        assert!(lock(&state).call().view.row.session.is_none());
+        let real = review(true);
+        let mut e = engine();
+        e.review = Some(real.clone());
+        assert!(e
+            .start(&real.token, true, false, &[], false, Some(scenario))
+            .is_err());
+        assert!(e.current.is_none());
+    }
+}
+
 async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
+    let scenario = w.review.rehearsal;
+    let screened = matches!(
+        scenario,
+        Rehearsal::Voicemail | Rehearsal::Screening | Rehearsal::ScreeningTimeout
+    );
     let mut opening = w.review.intro.clone();
-    if w.review.draft.topic.is_empty() {
+    if screened && w.review.draft.topic.is_empty() {
+        opening.push(' ');
+        opening.push_str(&crate::voicemail::suggestion(&w.review.draft));
+    } else if w.review.draft.topic.is_empty() {
         opening.push_str(if w.review.draft.objective == DEMO {
             " I’m calling to check on an oil change for Friday afternoon."
         } else {
             " This is a simulated call."
         });
     }
-    let scenario = w.review.rehearsal;
     let example = scenario.example();
-    let duration = example.as_ref().map_or(39, |e| e.duration);
+    let duration = match scenario {
+        Rehearsal::ScreeningTimeout => u64::from(w.review.config.seconds) + 1,
+        Rehearsal::Voicemail => 40,
+        _ => example.as_ref().map_or(39, |e| e.duration),
+    };
     let script = if let Some(example) = example {
         example
             .lines
@@ -291,6 +399,35 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
                 )
             })
             .collect()
+    } else if screened {
+        let mut lines=vec![
+            (0,"Remote","Hi, if you record your name and reason for calling, I’ll see if this person is available.".into()),
+            (5,"Assistant",opening),
+        ];
+        if scenario == Rehearsal::Screening {
+            lines.extend([
+                (13, "Remote", "Hello, how can I help?".into()),
+                (16, "Assistant", "Hi, thanks for taking my call.".into()),
+                (20, "Remote", "Please hold while I check.".into()),
+                (
+                    28,
+                    "Remote",
+                    "Thanks for waiting. I have your answer.".into(),
+                ),
+                (
+                    33,
+                    "Assistant",
+                    "Great, thanks for your help. Goodbye!".into(),
+                ),
+            ]);
+        } else if scenario == Rehearsal::Voicemail {
+            lines.push((
+                11,
+                "Remote",
+                "I can’t answer right now. Please leave a message after the tone.".into(),
+            ));
+        }
+        lines
     } else if scenario != Rehearsal::Conversation {
         let h = &w.review.handoff;
         let mut lines = vec![(0, "Assistant", opening)];
@@ -362,6 +499,8 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
         ]
     };
     let mut next = 0;
+    let mut beep = false;
+    let mut playback = None;
     let mut ticks = tokio::time::interval(Duration::from_millis(80));
     loop {
         tokio::select! {
@@ -372,6 +511,16 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
                 let c = e.call();
                 let ms = c.view.row.elapsed.saturating_sub(c.view.row.connected.unwrap_or_default());
                 match cmd {
+                    Control::Context(s) => {
+                        c.line("Context",&s,ms,ms,false);
+                        c.view.notice.clear();
+                    }
+                    Control::Voicemail => {
+                        if let Some(script)=c.listener.take_script(c.view.row.elapsed) {
+                            c.line("Assistant",&script,ms,ms,false);
+                            playback=Some(ms);
+                        }
+                    }
                     Control::Instruction(s) => {
                         c.line("Operator", &s, ms, ms, false);
                         c.line("Assistant", "Instruction received for this rehearsal.", ms, ms, false);
@@ -397,6 +546,18 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
                         let (s, role, ref text) = script[next];
                         c.line(role, text, s * 1000, s * 1000, false);
                         next += 1
+                    }
+                    if scenario==Rehearsal::Voicemail && !beep && t>=15_000 {
+                        beep=true;
+                        c.listener.simulated_beep(ms);
+                    }
+                    if let Some(at)=playback {
+                        if t.saturating_sub(at)<4800 {
+                            c.level(0, (45.+33.*(t as f64/150.).sin()) as u8);
+                            c.listener.audio(ms,0,true,&[]);
+                        } else {
+                            return Finish(Phase::Ended,"Simulated voicemail complete".into())
+                        }
                     }
                     if next > 0 {
                         let (s, role, _) = script[next - 1];

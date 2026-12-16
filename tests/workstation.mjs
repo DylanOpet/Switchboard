@@ -214,7 +214,7 @@ export async function testWorkstation(browser, origin, bridge) {
         (el) => el.scrollTop === 0,
         await lines.elementHandle(),
       );
-      const editor = page.getByLabel("Assistant instruction");
+      const editor = page.getByLabel("Assistant context");
       await editor.fill("Check which entrance.");
       await editor.press("Shift+Enter");
       await editor.pressSequentially("Ask for directions.");
@@ -226,8 +226,10 @@ export async function testWorkstation(browser, origin, bridge) {
       assert.equal(await lines.evaluate((el) => el.scrollTop), 0);
       await auto.click();
       await page.waitForFunction(atEnd, await lines.elementHandle());
-      await editor.fill("Yes");
-      await editor.press("Enter");
+      await button("Interrupt & instruct").click();
+      const instruction = page.getByLabel("Assistant instruction");
+      await instruction.fill("Yes");
+      await instruction.press("Enter");
       await log.getByText("Yes", { exact: true }).waitFor();
       await page.waitForFunction(atEnd, await lines.elementHandle());
       await checkBubbles(lines, true);

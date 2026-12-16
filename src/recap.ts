@@ -1,4 +1,5 @@
 import examples from "./scenarios.json";
+import { isMailbox, isScreening } from "./voicemail";
 import { type Line, type Row, type Rehearsal } from "./model";
 
 export type Scenario = keyof typeof examples;
@@ -26,7 +27,7 @@ export type RecapState =
   | { state: "unavailable"; message: string }
   | { state: "ready"; data: Recap; cost: number | null };
 
-type Source = Pick<Row, "destination" | "live">;
+type Source = Pick<Row, "destination" | "live" | "pickup">;
 export function scenarioFor(row: Source, lines: Line[]) {
   if (row.live || !lines.length) return;
   return scenarios.find((id) => {
@@ -74,6 +75,8 @@ const instruction =
 const limited = (s: string, n: number) =>
   s.length <= n ? s : s.slice(0, n).trimEnd() + "…";
 export function localRecap(row: Source, lines: Line[]): Recap {
+  if (isScreening(row.pickup) || isMailbox(row.pickup))
+    return { name: "", summary: "", highlights: [] };
   if (!row.live) {
     const scripted = simulated(row, lines);
     if (scripted) return scripted;

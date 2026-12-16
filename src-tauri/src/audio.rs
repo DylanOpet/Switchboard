@@ -61,6 +61,10 @@ pub fn reflect(call: &mut Call, event: &Value, channel: usize, capture: &mut Opt
         }
     }
     let rms = (power / (raw.len() / 2) as f64).sqrt();
+    if call.view.row.phase == crate::domain::Phase::Connected {
+        call.listener
+            .audio(call.view.row.elapsed, channel, rms > 0.005, &raw);
+    }
     call.level(
         channel,
         ((20. * rms.log10() + 60.) * 2.).clamp(0., 100.) as u8,

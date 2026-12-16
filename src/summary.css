@@ -226,6 +226,18 @@ dialog.call-summary {
   height: 13px;
   stroke-width: 1.8;
 }
+.mail-preview .stamp svg {
+  width: 13px;
+  height: 13px;
+}
+.mail-preview .mail-quote {
+  line-height: 1.48;
+  font-size: 15px;
+}
+.mail-quote + p {
+  color: var(--muted);
+  font-size: 13px;
+}
 .call-summary .stamp[aria-current] {
   color: var(--accent);
   font-weight: 600;

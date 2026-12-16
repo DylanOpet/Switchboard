@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { choose } from "./choice.mjs";
 import { createServer } from "vite";
 import { testWorkstation } from "./workstation.mjs";
+import { testVoicemail } from "./voicemail.mjs";
 import { testProfileControls } from "./profile-controls.mjs";
 const server = await createServer({
   envDir: false,
@@ -14,6 +15,7 @@ await server.listen();
 let browser;
 try {
   browser = await chromium.launch({ headless: true });
+  await testVoicemail(browser, "http://127.0.0.1:1421");
   const page = await browser.newPage({
     viewport: { width: 1536, height: 1024 },
   });
@@ -130,8 +132,8 @@ try {
     await surface(btn("End call")),
     await surface(btn("Transfer")),
   );
-  assert.ok(await btn("Send instruction").isDisabled());
-  const inactiveSend = await surface(btn("Send instruction"));
+  assert.ok(await btn("Send context").isDisabled());
+  const inactiveSend = await surface(btn("Send context"));
   await audit();
   assert.equal(await btn("Details").count(), 0);
   if (process.argv.includes("--capture"))
@@ -144,6 +146,16 @@ try {
   await btn("Close").click();
   await page.getByText("Simulated keypad tone sent.").waitFor();
   await page
+    .getByLabel("Assistant context")
+    .fill("The south entrance is closer.");
+  await btn("Send context").click();
+  await page.getByRole("log").getByText("Your context").waitFor();
+  assert.equal(
+    await page.getByText("Instruction received for this rehearsal.").count(),
+    0,
+  );
+  await btn("Interrupt & instruct").click();
+  await page
     .getByRole("textbox", { name: "Assistant instruction" })
     .fill("Ask about parking.");
   assert.notEqual(await surface(btn("Send instruction")), inactiveSend);
@@ -153,9 +165,7 @@ try {
     .getByText("Ask about parking.", { exact: true })
     .waitFor();
   assert.equal(
-    await page
-      .getByRole("textbox", { name: "Assistant instruction" })
-      .inputValue(),
+    await page.getByRole("textbox", { name: "Assistant context" }).inputValue(),
     "",
   );
   await btn("End call").click();

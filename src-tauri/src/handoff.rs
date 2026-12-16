@@ -247,6 +247,9 @@ impl Call {
             .ok_or_else(|| "No reviewed personal phone.".into())
     }
     pub fn queue_transfer(&mut self, other: Option<&str>) -> Result<()> {
+        if self.listener.stage.automated() {
+            return Err("Wait for the recipient before transferring.".into());
+        }
         let row = &self.view.row;
         if row.phase != Phase::Connected || row.transfer || !self.view.handoff.available() {
             return Err("A connected call with no prior transfer is required.".into());
@@ -265,6 +268,7 @@ impl Call {
         self.controls
             .try_send(Control::Transfer(target))
             .map_err(|_| "Transfer control unavailable. Check the call state.".to_owned())?;
+        self.listener.disarm(row.elapsed);
         self.view.handoff.stage = Stage::Sending;
         if row.live {
             self.view.row.transfer_result = Some(TransferResult::Unknown);
@@ -276,7 +280,8 @@ impl Call {
         Ok(())
     }
     pub fn request_callback(&mut self) -> Result<()> {
-        if !self.view.row.live
+        if self.listener.stage.automated()
+            || !self.view.row.live
             || self.view.row.phase != Phase::Connected
             || self.view.handoff.stage == Stage::Sending
         {
@@ -301,6 +306,13 @@ impl Call {
         let text = words(text);
         text == words(offer) || text == words(offer.trim_start_matches(WARM))
     }
+    fn recent_dialogue(&self) -> impl Iterator<Item = &super::Line> {
+        self.view
+            .lines
+            .iter()
+            .rev()
+            .filter(|line| line.role != "Context")
+    }
     pub(super) fn observe_handoff(&mut self, role: &str) {
         if !self.view.handoff.automatic || !self.view.handoff.available() {
             return;
@@ -310,7 +322,7 @@ impl Call {
             self.gate.reply_at = self
                 .gate
                 .offer_at
-                .and_then(|_| self.view.lines.last())
+                .and_then(|_| self.recent_dialogue().next())
                 .filter(|l| yes(&l.text))
                 .map(|_| self.view.row.elapsed);
             return;
@@ -319,12 +331,15 @@ impl Call {
         self.gate.reply_at = None;
         if role == "Assistant"
             && self
-                .view
-                .lines
-                .last()
+                .recent_dialogue()
+                .next()
                 .is_some_and(|l| self.offer_matches(&l.text))
         {
-            if matches!(self.view.lines.as_slice(), [.., request, offer] if
+            let pair = {
+                let mut lines = self.recent_dialogue();
+                (lines.next(), lines.next())
+            };
+            if matches!(pair, (Some(offer),Some(request)) if
                 request.role == "Remote" && offer.ms >= request.ms &&
                 offer.ms.saturating_sub(request.ms) <= 30_000 && direct_request(&request.text))
             {
@@ -354,7 +369,8 @@ impl Call {
     // delegation AND the reviewed spoken offer followed by an isolated yes.
     pub fn check_delegation(&mut self, id: &str, offset: u64) -> bool {
         let now = self.view.row.elapsed;
-        if !self.view.row.live
+        if self.listener.stage.automated()
+            || !self.view.row.live
             || self.view.row.phase != Phase::Connected
             || !self.view.handoff.automatic
             || self.view.handoff.stage != Stage::Ready
@@ -383,11 +399,18 @@ impl Call {
         if age < 1700
             || (age < 5000
                 && (now.saturating_sub(self.gate.last_speech) < 1300
-                    || self.view.lines.last().is_none_or(|l| l.role != "Remote")))
+                    || self
+                        .recent_dialogue()
+                        .next()
+                        .is_none_or(|l| l.role != "Remote")))
         {
             return None;
         }
         let p = self.gate.pending.take()?;
+        let pair = {
+            let mut lines = self.recent_dialogue();
+            (lines.next(), lines.next())
+        };
         let approved = age < 5000
             && self.view.row.phase == Phase::Connected
             && self.view.handoff.automatic
@@ -397,7 +420,7 @@ impl Call {
                 .offer_at
                 .is_some_and(|at| now.saturating_sub(at) < 25_000)
             && self.last_end.abs_diff(p.offset) <= 6000
-            && matches!(self.view.lines.as_slice(), [.., offer, reply] if
+            && matches!(pair, (Some(reply),Some(offer)) if
                 offer.role == "Assistant" && reply.role == "Remote" && reply.ms >= offer.ms &&
                 self.offer_matches(&offer.text) && yes(&reply.text));
         if approved && self.queue_transfer(None).is_ok() {

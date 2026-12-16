@@ -20,7 +20,31 @@ Give the assistant a goal, a fallback, and a clear boundary.
 
 > Ask whether there’s an opening for an oil change on Friday afternoon. If Friday is full, ask for the first opening next week. Get the price before booking. Do not agree to extra work.
 
-Expand **Introduction** in the composer. Enter a short **Opening topic**, such as “Friday availability.” If you leave it blank, the assistant is prompted to derive a general reason from the objective. It waits for screening prompts, repeats the introduction for a new listener and keeps voicemail brief. Never place sensitive facts, login codes or payment details in the objective.
+Expand **Introduction** in the composer. Enter a short **Opening topic**, such as “Friday availability.” If you leave it blank, the assistant is prompted to derive a general reason from the objective. It waits for a screener’s prompt, gives a short introduction, then waits for a person to pick up. Never place sensitive facts, login codes or payment details in the objective.
+
+## Preview a voicemail
+
+In version 0.6.0, expand **Voicemail** under **Introduction**. Choose what should happen if a mailbox answers this call.
+
+| Choice | What the assistant receives |
+| --- | --- |
+| **From objective** | Your public opening topic, or a short phrase selected locally from common topics. Unrecognized objectives use “I’m following up on a request.” |
+| **Write a message** | Up to 320 characters after the public greeting. Write only what anyone with access to the mailbox may hear. |
+| **Hang up without a message** | Switchboard requests a hang-up when it detects a mailbox. |
+
+The preview includes the public greeting, the recording notice if selected, and an optional **Callback number**. To include a number, choose a different allowed phone from the list. This authorizes reading that number in the message. It grants no transfer permission. Switchboard never fills this field from your private profile. Changing the destination clears the callback selection.
+
+Check the complete wording in **Review live call** before authorizing. The preview stays on the device until the app recognizes both a mailbox prompt and a likely end-of-greeting tone. The objective, greeting and any separately approved details still go to OpenAI at dialing. The app then requests the reviewed message once, without an automatic retry. Detection, exact wording and delivery can all vary. A transcript shows speech observed by the app. It cannot prove the mailbox saved it.
+
+To try it offline, open **Settings → Simulate call**, edit **Voicemail**, and select **Review simulation → Rehearsal → Voicemail · After screening**. The final timestamp in the summary takes you to the simulated message.
+
+## When a screener answers
+
+**Ringing** and **Connected** reflect the phone connection. A screener can answer while the receiving phone is still ringing. Switchboard infers screening, waiting, conversation, hold and mailbox activity from the remote transcript and audio. Recognition currently uses English prompts.
+
+After a recognized screener, 30 seconds of silence shows a countdown. At 60 seconds it warns you and at 90 seconds it requests a hang-up. Change this under **Settings → Limits → Silence after call screening**, or turn it off. **Keep waiting** disables this timer for the current call. If someone picks up and the display still shows screening or a voicemail greeting, select **Person answered** to stop automatic voicemail handling before dispatch.
+
+Silence by itself never triggers a voicemail. Ordinary conversations and holds retain your normal call and spending limits, including the 30-minute **Long call** preset. The clock runs from dialing. All limits continue to apply during screening.
 
 ## Share one detail at a time
 
@@ -35,14 +59,17 @@ A saved record or a successful identity check does not grant permission to acces
 
 | Control | Use it for |
 | --- | --- |
-| **Assistant instruction** | Give a short correction, such as “Ask for the total with tax.” Press **Enter** to send or **Shift+Enter** for a new line. Instructions can appear in the transcript. |
+| **Quiet context** | The default. Send a note such as “Friday after 2 works too.” It can inform a later answer without requesting speech. |
+| **Interrupt & instruct** | Give an immediate correction, such as “Stop, don’t book that time.” It may interrupt the assistant. The editor returns to quiet context after sending. |
 | **Auto-scroll** | Turn this off to read an earlier exchange. Turn it back on to follow new messages. |
 | **Keypad** | Send individual touch tones to a phone menu. Avoid entering private codes or payment data. |
 | **Offer callback** | Ask the recipient to call the person on file. This cancels pending automatic handoff. It does not schedule another call or text anyone. |
 | **Transfer** | Review and confirm a different allowed destination. Additional phone charges can apply. |
 | **End call** | Request an immediate hang-up. Wait for the final status. If it is unclear, [check the carrier](troubleshooting.md#call-status-is-unknown). |
 
-The status above the conversation distinguishes dialing, ringing and pauses between speakers. A waiting indicator is a visual cue only. The two speaker tracks show activity reported by the call or simulator.
+Press **Enter** to send or **Shift+Enter** for a new line. A receipt means GPT-Live acknowledged the update. It can still take time to influence a response. Both kinds of update go to OpenAI and can affect what the assistant says. They also appear in the transcript if you save it. See [GPT-Live context delivery](https://developers.openai.com/api/docs/guides/live-conversations).
+
+The two speaker tracks show activity reported by the call or simulator.
 
 ## Hand a call to yourself
 

@@ -176,6 +176,8 @@ async function fixture(page) {
               },
               greeting: "Use the reviewed introduction.",
               rules: "Test instructions.",
+              voicemailPreview:
+                "Hi, I’m Avery, an AI assistant. I’m calling for a quick sound check. Thank you.",
               expires: Date.now() + 120000,
             };
           default:

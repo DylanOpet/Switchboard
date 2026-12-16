@@ -466,6 +466,7 @@ export default function App() {
           <Monitor
             call={call}
             draft={draft}
+            screeningSeconds={config.screeningSeconds ?? 90}
             allowlist={config.allowlist.filter((n) => n !== config.caller)}
             send={send}
             summary={() => call && open(call)}

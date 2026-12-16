@@ -102,6 +102,8 @@ Choose **Quick test** for your first call. You can change the preset or enter cu
 | Everyday | 5 minutes | $1.00 |
 | Long call | 30 minutes | $1.50 |
 
+Version 0.6.0 also has a [screening timeout](call-controls.md#when-a-screener-answers). The default is 90 seconds of silence after the app recognizes a call screener. This setting leaves the ordinary call limit in place for conversations and holds.
+
 OpenAI lists an [active session rate of $0.05 per minute](https://developers.openai.com/api/docs/models/gpt-live-1.1). At that rate, 30 active minutes cost an estimated $1.50 for voice. Setting a 30-minute maximum does not prepay 30 minutes. Telnyx bills separately. If **Carrier $/min** is zero, the estimate excludes those charges. Enter your rate for a closer estimate and raise the budget if needed. The app’s limit cannot guarantee the final invoice.
 
 ![Call length, estimated budget and optional carrier rate appear together](images/limits.png)
@@ -121,7 +123,7 @@ Keep your mobile, the desktop app and the Telnyx portal nearby. A prepared draft
 
    ![The final setup screen checks readiness before preparing a sound check](images/review.png)
 
-3. In **Authorize outbound call**, check caller ID, destination, AI greeting, objective, time and cost. Leave private details, recording and automatic transfer off. If you have permission to call and transcribe, authorize **one** paid call and select **Dial** once. If the two-minute review expires, go **Back** and choose **Review live call** again.
+3. In **Authorize outbound call**, check caller ID, destination, AI greeting, objective, [voicemail preview](call-controls.md#preview-a-voicemail), time and cost. Leave private details, recording and automatic transfer off. If you have permission to call and transcribe, authorize **one** paid call and select **Dial** once. If the two-minute review expires, go **Back** and choose **Review live call** again.
 
    ![The authorization dialog shows a fictional number, estimated charges and the unchecked paid-call permission. Dial is disabled.](images/authorize.png)
 

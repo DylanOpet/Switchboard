@@ -17,6 +17,12 @@ import {
   type Row,
 } from "./model";
 import { example, scenarios } from "./recap";
+import {
+  isMailbox,
+  isScreening,
+  voicemailPreview,
+  suggestedBody,
+} from "./voicemail";
 import { firstRun, steps, type Prefs } from "./setup";
 let prefs = firstRun;
 let config = defaults,
@@ -32,6 +38,10 @@ let details: PrivateDetails = {
   address: "",
 };
 let opening = "";
+let voicemail: string | null = null;
+let keepWaiting = false;
+let personAnswered = false;
+let screeningActivity = 5000;
 let scenario: Rehearsal = "conversation";
 const saved = new Map<string, Call["lines"]>();
 function update() {
@@ -72,6 +82,62 @@ function update() {
       l.role as "Assistant" | "Remote",
       l.text,
     ]);
+  } else if (
+    scenario === "screening" ||
+    scenario === "screeningTimeout" ||
+    scenario === "voicemail"
+  ) {
+    script = [
+      [
+        0,
+        "Remote",
+        "Hi, if you record your name and reason for calling, I’ll see if this person is available.",
+      ],
+      [5000, "Assistant", opening],
+    ];
+    if (t >= 0)
+      c.pickup = personAnswered
+        ? "conversation"
+        : t < 5000
+          ? "screening"
+          : "waiting";
+    if (scenario === "screening") {
+      script.push(
+        [13000, "Remote", "Hello, how can I help?"],
+        [16000, "Assistant", "Hi, thanks for taking my call."],
+        [20000, "Remote", "Please hold while I check."],
+        [28000, "Remote", "Thanks for waiting. I have your answer."],
+        [33000, "Assistant", "Great, thanks for your help. Goodbye!"],
+      );
+      if (t >= 13000)
+        c.pickup = t >= 20000 && t < 28000 ? "hold" : "conversation";
+    } else if (scenario === "voicemail") {
+      script.push([
+        11000,
+        "Remote",
+        "I can’t answer right now. Please leave a message after the tone.",
+      ]);
+      if (t >= 11000 && !personAnswered) {
+        c.pickup =
+          t < 11600
+            ? "voicemail"
+            : t < 15000 || !voicemail
+              ? "waitingTone"
+              : "leavingMessage";
+        if (voicemail) script.push([15000, "Assistant", voicemail]);
+      }
+    }
+    const seconds = config.screeningSeconds ?? 90;
+    c.screeningRemaining =
+      isScreening(c.pickup) && !keepWaiting && seconds
+        ? Math.max(
+            0,
+            seconds -
+              Math.floor(
+                Math.max(0, t - (t < 5000 ? 0 : screeningActivity)) / 1000,
+              ),
+          )
+        : null;
   } else if (scenario === "requiresCallerId") {
     script = [
       [0, "Assistant", opening],
@@ -117,7 +183,12 @@ function update() {
     }
   }
   for (const [ms, role, text] of script)
-    if (ms <= t && !c.lines.some((l) => l.ms === ms)) {
+    if (
+      ms <= t &&
+      !c.lines.some((l) => l.ms === ms && l.role === role && l.text === text)
+    ) {
+      if (scenario === "voicemail" && ms === 15000 && role === "Assistant")
+        c.voicemailLine = c.lines.length;
       c.lines.push({ ms, role, text });
       if (role === "Remote") c.remoteTurns++;
       else c.assistantTurns++;
@@ -137,7 +208,19 @@ function update() {
       return last[1] === "Remote" ? [0, v] : [v, 0];
     },
   );
-  if (scenario === "answered" && t >= 20000) {
+  if (c.elapsed >= config.seconds * 1000) end("Time limit reached");
+  else if (c.estimate >= config.budget) end("Estimated spend limit reached");
+  else if (c.screeningRemaining === 0) end("No answer after screening");
+  else if (
+    scenario === "voicemail" &&
+    !personAnswered &&
+    !voicemail &&
+    t >= 11500
+  )
+    end("Voicemail detected · No message requested");
+  else if (scenario === "voicemail" && !personAnswered && t >= 19800)
+    end("Simulated voicemail complete");
+  else if (scenario === "answered" && t >= 20000) {
     c.transfer = true;
     end("Simulated answer · Assistant stepped off");
   } else if (scenario === "requiresCallerId" && t >= 23000) {
@@ -145,8 +228,7 @@ function update() {
   } else if (scenario === "unavailable" && t >= 31000) {
     end("Simulated missed transfer · Callback requested");
   } else if (
-    c.elapsed >= config.seconds * 1000 ||
-    c.estimate >= config.budget ||
+    scenario !== "screeningTimeout" &&
     t >= (sample?.duration ?? 39) * 1000
   )
     end("Simulation complete");
@@ -168,7 +250,9 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
         !sample ||
         busy(call) ||
         call?.live ||
-        (call && !call.saved && call.lines.some((l) => l.role === "Operator"))
+        (call &&
+          !call.saved &&
+          call.lines.some((l) => l.role === "Operator" || l.role === "Context"))
       )
         throw Error("Choose New call before switching examples.");
       scenario = a.scenario as Rehearsal;
@@ -242,8 +326,20 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
       )
         throw Error("Enter a number with country code and an objective.");
       const intro = introduction(profile.identity, draft.topic);
+      const script = voicemailPreview(draft, profile.identity);
+      if (script !== null && (!script || /[<>]/.test(script)))
+        throw Error("Enter a voicemail message without angle brackets.");
+      if (
+        draft.voicemail.callback &&
+        (draft.voicemail.callback !== "+14155550188" ||
+          draft.destination.replace(/[ ()-]/g, "") === draft.voicemail.callback)
+      )
+        throw Error(
+          "Choose a different allowed number for voicemail callbacks.",
+        );
       return (review = {
         intro,
+        voicemailPreview: script,
         profile: { ...profile, available: [] },
         draft,
         config,
@@ -257,13 +353,19 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
       if (review && a.token === review.token && !a.autoHandoff) {
         scenario = (a.scenario as Rehearsal) || "conversation";
         const d = review.draft;
+        voicemail = review.voicemailPreview;
+        keepWaiting = false;
+        personAnswered = false;
+        screeningActivity = 5000;
         opening =
           review.intro +
           (d.topic.trim()
             ? ""
-            : d.objective === initial().objective
-              ? " I’m calling to check on an oil change for Friday afternoon."
-              : " This is a simulated call.");
+            : ["voicemail", "screening", "screeningTimeout"].includes(scenario)
+              ? " " + suggestedBody(d)
+              : d.objective === initial().objective
+                ? " I’m calling to check on an oil change for Friday afternoon."
+                : " This is a simulated call.");
         review = undefined;
         call = {
           id: crypto.randomUUID(),
@@ -299,18 +401,54 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
       return records;
     case "discard":
       call = null;
+      voicemail = null;
       return;
     case "control":
-      if (call) {
-        if (a.kind === "hangup") end("Ended by operator");
+      if (call && call.id === a.id && busy(call)) {
+        if (a.kind === "hangup") return end("Ended by operator");
+        if (call.phase !== "connected")
+          throw Error("Wait for a connected call.");
+        if (a.kind === "keepWaiting" && call.screeningRemaining != null) {
+          keepWaiting = true;
+          call.screeningRemaining = null;
+          return;
+        }
+        if (
+          a.kind === "personAnswered" &&
+          (isScreening(call.pickup) ||
+            call.pickup === "voicemail" ||
+            call.pickup === "waitingTone")
+        ) {
+          personAnswered = true;
+          call.pickup = "conversation";
+          call.screeningRemaining = null;
+          return;
+        }
+        if (isMailbox(call.pickup))
+          throw Error(
+            "Only the reviewed message can be sent during voicemail.",
+          );
+        if (isScreening(call.pickup) && a.kind === "transfer")
+          throw Error("Wait for a person to answer.");
         if (a.kind === "transfer") end("Simulated transfer");
         if (a.kind === "tone") call.notice = "Simulated keypad tone sent.";
-        if (a.kind === "instruct")
+        if (a.kind === "context" || a.kind === "instruct") {
+          const ms = Math.max(0, call.elapsed - 2400);
           call.lines.push({
-            role: "Operator",
-            text: String(a.value),
-            ms: call.elapsed,
+            role: a.kind === "context" ? "Context" : "Operator",
+            text: String(a.value).trim(),
+            ms,
           });
+          if (a.kind === "instruct") {
+            screeningActivity = Math.max(ms, screeningActivity);
+            call.lines.push({
+              role: "Assistant",
+              text: "Instruction received for this rehearsal.",
+              ms,
+            });
+            call.assistantTurns++;
+          }
+        }
       }
       return;
     case "approve_transcript":

@@ -76,6 +76,8 @@ export async function testProfileControls(browser, capture = false) {
               token: "mock-only",
               config,
               intro: "Hi, I’m Avery, Alex Reed’s AI assistant.",
+              voicemailPreview:
+                "Hi, I’m Avery, Alex Reed’s AI assistant. I’m following up on a request. Thank you.",
               greeting: "Sample greeting",
               rules: "Test rules",
               expires: Date.now() + 120000,

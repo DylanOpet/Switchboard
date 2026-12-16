@@ -105,6 +105,7 @@ pub fn prepare(c: &mut Call) -> Option<Vec<Speech>> {
         || !row.live
         || row.phase != Phase::Ended
         || row.connected.is_none()
+        || row.pickup.automated()
     {
         return None;
     }

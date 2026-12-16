@@ -33,7 +33,11 @@ impl Engine {
         self.available()?;
         if self.current.as_ref().is_some_and(|c| {
             c.view.row.live
-                || (!c.view.row.saved && c.view.lines.iter().any(|l| l.role == "Operator"))
+                || (!c.view.row.saved
+                    && c.view
+                        .lines
+                        .iter()
+                        .any(|l| matches!(l.role.as_str(), "Operator" | "Context")))
         }) {
             return Err("Choose New call before opening a different simulation.".into());
         }
@@ -45,6 +49,7 @@ impl Engine {
                 objective: sample.objective,
                 voice: "marin".into(),
                 topic: String::new(),
+                voicemail: Default::default(),
                 record: false,
                 omit_recording_notice: false,
             },

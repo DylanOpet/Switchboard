@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { defaultProfile, initial } from "./model";
+import { suggestedBody, voicemailPreview } from "./voicemail";
+import { localRecap } from "./recap";
+
+const identity = defaultProfile.identity;
+describe("Public voicemail", () => {
+  it("picks a general phrase locally and never quotes arbitrary objective details", () => {
+    const draft = initial(true);
+    draft.objective =
+      "Reschedule my dentist appointment, account 19377, birth date August 1.";
+    expect(voicemailPreview(draft, identity)).toBe(
+      "Hi, I’m Avery, an AI assistant. I’m calling about rescheduling an appointment. Thank you.",
+    );
+    draft.objective = "A surchargeable item with case 6789";
+    expect(suggestedBody(draft)).toBe("I’m following up on a request.");
+    draft.topic = " a service appointment?! ";
+    expect(voicemailPreview(draft, identity)).toBe(
+      "Hi, I’m Avery, an AI assistant. I’m calling about a service appointment. Thank you.",
+    );
+  });
+
+  it("previews the introduction, optional recording notice and opt-in callback exactly", () => {
+    const draft = initial(true);
+    draft.record = true;
+    draft.voicemail = {
+      mode: "custom",
+      message: " Please confirm\n the time ",
+      callback: "+14155550188",
+    };
+    const neutral = {
+      ...identity,
+      neutral: true,
+      owner: "Alex Reed",
+      pronunciation: "Reed rhymes with seed",
+    };
+    expect(voicemailPreview(draft, neutral)).toBe(
+      "Hi, this is Avery, Alex Reed’s assistant. This call is being recorded. Please confirm the time. Please call back at +1 (415) 555-0188. Thank you.",
+    );
+    draft.omitRecordingNotice = true;
+    draft.voicemail.callback = "";
+    draft.voicemail.message = "Could you confirm the time?";
+    expect(voicemailPreview(draft, neutral)).toBe(
+      "Hi, this is Avery, Alex Reed’s assistant. Could you confirm the time?",
+    );
+    draft.voicemail.mode = "none";
+    expect(voicemailPreview(draft, neutral)).toBeNull();
+    expect(initial(true).voicemail).toEqual({
+      mode: "suggested",
+      callback: "",
+      message: "",
+    });
+  });
+
+  it("keeps screening prompts and context out of follow-up tasks", () => {
+    const row = { live: true, destination: "+14155550142" };
+    expect(
+      localRecap({ ...row, pickup: "waiting" }, [
+        {
+          role: "Remote",
+          text: "Please record your name and reason for calling.",
+          ms: 0,
+        },
+      ]).highlights,
+    ).toEqual([]);
+    expect(
+      localRecap({ ...row, pickup: "leavingMessage" }, [
+        {
+          role: "Remote",
+          text: "Please leave a message after the beep.",
+          ms: 0,
+        },
+      ]).highlights,
+    ).toEqual([]);
+    expect(
+      JSON.stringify(
+        localRecap(row, [
+          { role: "Context", ms: 0, text: "Send an email to Alex." },
+        ]),
+      ),
+    ).not.toContain("Alex");
+  });
+});

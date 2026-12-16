@@ -7,6 +7,7 @@ export type Config = {
   allowlist: string[];
   allowlistNames?: Record<string, string>;
   seconds: number;
+  screeningSeconds?: number;
   budget: number;
   carrierRate: number;
 };
@@ -17,6 +18,7 @@ export const defaults: Config = {
   allowlist: [],
   allowlistNames: {},
   seconds: 300,
+  screeningSeconds: 90,
   budget: 1,
   carrierRate: 0,
 };
@@ -87,6 +89,11 @@ export function introduction(identity: Identity, subject = "") {
     (topic ? ` I’m calling about ${topic}.` : "")
   );
 }
+export type VoicemailPlan = {
+  mode: "suggested" | "custom" | "none";
+  message: string;
+  callback: string;
+};
 export type Draft = {
   live: boolean;
   destination: string;
@@ -95,6 +102,7 @@ export type Draft = {
   voice: string;
   record: boolean;
   omitRecordingNotice: boolean;
+  voicemail: VoicemailPlan;
 };
 export function initial(live = false): Draft {
   return {
@@ -107,10 +115,14 @@ export function initial(live = false): Draft {
       : "Call Northside Auto and ask if they have an opening for an oil change this Friday afternoon.",
     record: false,
     omitRecordingNotice: false,
+    voicemail: { mode: "suggested", message: "", callback: "" },
   };
 }
 export type Rehearsal =
   | "conversation"
+  | "screening"
+  | "screeningTimeout"
+  | "voicemail"
   | "appointment"
   | "billing"
   | "support"
@@ -140,6 +152,7 @@ export type Review = {
   config: Config;
   greeting: string;
   intro: string;
+  voicemailPreview: string | null;
   profile: ProfileSummary;
   rules: string;
   expires: number;
@@ -154,10 +167,20 @@ export type Phase =
   | "failed"
   | "uncertain";
 export type Line = {
-  role: "Assistant" | "Remote" | "Operator";
+  role: "Assistant" | "Remote" | "Operator" | "Context";
   text: string;
   ms: number;
 };
+export type Pickup =
+  | "unknown"
+  | "screening"
+  | "waiting"
+  | "conversation"
+  | "hold"
+  | "voicemail"
+  | "waitingTone"
+  | "sendingMessage"
+  | "leavingMessage";
 export type Row = {
   id: string;
   live: boolean;
@@ -165,6 +188,8 @@ export type Row = {
   destination: string;
   voice: string;
   phase: Phase;
+  pickup?: Pickup;
+  voicemailLine?: number;
   elapsed: number;
   connected: number | null;
   estimate: number;
@@ -180,6 +205,7 @@ export type Row = {
   assistantTurns: number;
 };
 export type Call = Row & {
+  screeningRemaining?: number | null;
   lines: Line[];
   levels: number[][];
   notice: string;

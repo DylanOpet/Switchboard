@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
 import { testWorkstation } from "./workstation.mjs";
+import { testVoicemail } from "./voicemail.mjs";
 
 const fixture = await build({
   configFile: false,
@@ -52,6 +53,7 @@ try {
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.close();
   await testWorkstation(browser, origin, bridge);
+  await testVoicemail(browser, origin, bridge);
   console.log(
     "Production assets passed browser isolation and simulated desktop controls.",
   );

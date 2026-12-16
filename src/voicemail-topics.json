@@ -1,0 +1,71 @@
+[
+  [
+    ["sound check", "audio test", "test call", "test word"],
+    "I’m calling for a quick sound check."
+  ],
+  [
+    [
+      "reschedule",
+      "rescheduling",
+      "move my appointment",
+      "move an appointment",
+      "change my appointment"
+    ],
+    "I’m calling about rescheduling an appointment."
+  ],
+  [
+    [
+      "cancel my appointment",
+      "cancel an appointment",
+      "cancel the appointment"
+    ],
+    "I’m calling about a change to an appointment."
+  ],
+  [
+    ["oil change", "tire rotation", "car service"],
+    "I’m calling to ask about service availability."
+  ],
+  [
+    ["reservation", "reservations", "reserve a table"],
+    "I’m calling about a reservation."
+  ],
+  [
+    [
+      "appointment",
+      "appointments",
+      "scheduling",
+      "schedule",
+      "available times",
+      "availability"
+    ],
+    "I’m calling to ask about scheduling."
+  ],
+  [
+    ["delivery", "shipping", "shipment", "package", "order status"],
+    "I’m following up on a delivery."
+  ],
+  [
+    ["refund", "billing", "invoice", "charge", "payment"],
+    "I’m calling with a billing question."
+  ],
+  [
+    ["support", "ticket", "warranty", "repair", "claim"],
+    "I’m following up on a support request."
+  ],
+  [
+    ["quote", "estimate", "pricing", "price"],
+    "I’m calling to ask about pricing."
+  ],
+  [
+    ["opening hours", "business hours", "hours", "open today"],
+    "I’m calling to check your hours."
+  ],
+  [
+    ["returning your call", "return a call", "returning a call"],
+    "I’m returning a call."
+  ],
+  [
+    ["check in", "checking in", "say hello", "say hi"],
+    "I’m just calling to check in."
+  ]
+]

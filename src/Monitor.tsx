@@ -13,6 +13,8 @@ import {
   FileText,
   LockKeyhole,
   PhoneForwarded,
+  StickyNote,
+  Zap,
 } from "lucide-react";
 import {
   busy,
@@ -25,6 +27,7 @@ import {
   type Draft,
 } from "./model";
 import { Lines, TurnActivity } from "./Transcript";
+import { isScreening, isMailbox, pickupLabels } from "./voicemail";
 import { PromptInput } from "@/components/agents/prompt-input";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
 import { Loader } from "@/components/motion/loader";
@@ -137,10 +140,14 @@ function Tools({
   const on = call?.phase === "connected";
   const handoff = call?.handoff;
   const stage = handoff?.stage ?? "ready";
+  const automated = isScreening(call?.pickup) || isMailbox(call?.pickup);
   const canTransfer =
-    !call?.transfer && ["ready", "checking", "needsReview"].includes(stage);
+    !automated &&
+    !call?.transfer &&
+    ["ready", "checking", "needsReview"].includes(stage);
   const canShare =
     call?.live &&
+    !automated &&
     !call.transfer &&
     (canTransfer || stage === "rejected") &&
     call.detailOptions.length > 0;
@@ -175,11 +182,12 @@ function Tools({
   useEffect(() => {
     if (
       !on ||
+      (open === "keys" && isMailbox(call?.pickup)) ||
       (open === "transfer" && !canTransfer) ||
       (open === "detail" && !canShare)
     )
       set("");
-  }, [on, open, canTransfer, canShare]);
+  }, [on, open, canTransfer, canShare, call?.pickup]);
   return (
     <>
       <div className="tools flex items-center gap-3" ref={container}>
@@ -195,7 +203,12 @@ function Tools({
           expanded
           activeId={open}
           items={[
-            { id: "keys", label: "Keypad", icon: <Grip />, disabled: !on },
+            {
+              id: "keys",
+              label: "Keypad",
+              icon: <Grip />,
+              disabled: !on || isMailbox(call?.pickup),
+            },
             {
               id: "transfer",
               label: "Transfer",
@@ -352,7 +365,7 @@ function Tools({
           </motion.div>
         )}
       </div>
-      {on && call.live && handoff && (
+      {on && call.live && handoff && !automated && (
         <div className="handoff-line" data-stage={stage}>
           <span role="status">
             {handoffStatus[stage] ||
@@ -443,6 +456,12 @@ const Waiting = memo(function Waiting({
 // assistant is thinking or that a transfer succeeded without an event.
 function waitingFor(call: Call) {
   if (call.phase !== "connected" || call.transfer || !call.lines.length) return;
+  if (
+    isScreening(call.pickup) ||
+    isMailbox(call.pickup) ||
+    call.pickup === "hold"
+  )
+    return;
   if (call.handoff?.stage === "checking") return "Checking their reply…";
   if (call.handoff?.stage === "sending") return "Requesting transfer…";
   if (call.handoff?.stage === "submitted" || call.handoff?.stage === "unknown")
@@ -453,7 +472,9 @@ function waitingFor(call: Call) {
     recent.some(([assistant, remote]) => assistant > 1 || remote > 1)
   )
     return;
-  const last = call.lines.at(-1)?.role;
+  let index = call.lines.length - 1;
+  while (index >= 0 && call.lines[index].role === "Context") index--;
+  const last = call.lines[index]?.role;
   return last === "Operator"
     ? "Waiting for speech…"
     : last === "Remote"
@@ -475,6 +496,7 @@ const phases = [
 export function Monitor({
   call,
   draft,
+  screeningSeconds,
   allowlist,
   send,
   summary,
@@ -482,21 +504,18 @@ export function Monitor({
 }: {
   call: Call | null;
   draft: Draft;
+  screeningSeconds: number;
   allowlist: string[];
   send: Send;
   summary: () => void;
   save: () => void;
 }) {
-  const [auto, setAuto] = useState(true),
-    [text, write] = useState("");
+  const [auto, setAuto] = useState(true);
   const on = call?.phase === "connected",
     done = call && !busy(call);
   const phase = call?.phase ?? "ready";
   const label = call?.destination || draft.destination;
-  const sending = useRef(false);
-  const [pending, setPending] = useState(false);
   useEffect(() => {
-    write("");
     setAuto(true);
   }, [call?.id]);
   return (
@@ -506,7 +525,11 @@ export function Monitor({
           {phases.map((state) => (
             <DynamicIslandView className="phase-label" key={state} id={state}>
               <i aria-hidden="true" />
-              <span>{title(state)}</span>
+              <span>
+                {state === "connected"
+                  ? pickupLabels[call?.pickup ?? "unknown"]
+                  : title(state)}
+              </span>
             </DynamicIslandView>
           ))}
         </DynamicIsland>
@@ -543,6 +566,9 @@ export function Monitor({
         </div>
       ) : (
         <Tools call={call} send={send} settings={allowlist} />
+      )}
+      {on && (isScreening(call.pickup) || isMailbox(call.pickup)) && (
+        <PickupStatus call={call} timeout={screeningSeconds} send={send} />
       )}
       {(done && !call.live && call.reason === "Simulation complete"
         ? /recording|database/i.test(call.notice)
@@ -585,13 +611,127 @@ export function Monitor({
       ) : (
         <Waiting call={call} live={draft.live} />
       )}
-      <PromptInput
+      <Guidance
         key={call?.id ?? "idle"}
+        on={on && !isMailbox(call?.pickup)}
+        mailbox={on && isMailbox(call?.pickup)}
+        send={send}
+      />
+    </main>
+  );
+}
+
+function PickupStatus({
+  call,
+  timeout,
+  send,
+}: {
+  call: Call;
+  timeout: number;
+  send: Send;
+}) {
+  const left = call.screeningRemaining;
+  const screening = isScreening(call.pickup);
+  const pending =
+    call.pickup === "sendingMessage" || call.pickup === "leavingMessage";
+  const warning = left != null && left <= Math.min(30, Math.floor(timeout / 3));
+  const quiet = left != null && timeout - left >= 30;
+  const status =
+    call.pickup === "sendingMessage"
+      ? "Requesting the approved message"
+      : call.pickup === "leavingMessage"
+        ? "Assistant speech detected"
+        : call.pickup === "voicemail"
+          ? "Checking the mailbox greeting"
+          : !screening
+            ? "Listening for a voicemail tone"
+            : warning
+              ? "No answer · Ending in"
+              : quiet
+                ? "Still waiting · Ending in"
+                : left == null
+                  ? "Screening timer off · Regular limits apply"
+                  : "Connected · Listening for a person";
+  return (
+    <div className="pickup-status" data-warning={warning || undefined}>
+      <span>
+        <span role="status">{status}</span>
+        {left != null && (warning || quiet) && (
+          <time> {time(left * 1000)}</time>
+        )}
+      </span>
+      {screening && left != null && (
+        <Button onClick={() => send("keepWaiting")}>Keep waiting</Button>
+      )}
+      {!pending && (
+        <Button onClick={() => send("personAnswered")}>Person answered</Button>
+      )}
+    </div>
+  );
+}
+
+function Guidance({
+  on,
+  mailbox,
+  send,
+}: {
+  on: boolean;
+  mailbox: boolean;
+  send: Send;
+}) {
+  const [text, write] = useState("");
+  const [interrupt, setInterrupt] = useState(false);
+  const [pending, setPending] = useState(false);
+  const sending = useRef(false);
+  const immediate = on && interrupt;
+  return (
+    <div className="guidance" data-interrupt={immediate || undefined}>
+      {on && (
+        <div
+          className="guidance-mode"
+          role="group"
+          aria-label="How to guide the assistant"
+        >
+          <Button
+            aria-pressed={!immediate}
+            disabled={pending}
+            onClick={() => setInterrupt(false)}
+          >
+            <StickyNote />
+            Quiet context
+          </Button>
+          <Button
+            aria-pressed={immediate}
+            disabled={pending}
+            onClick={() => setInterrupt(true)}
+          >
+            <Zap />
+            Interrupt &amp; instruct
+          </Button>
+          <span className="muted" id="guidance-hint">
+            {immediate
+              ? "May interrupt speech. Resets after sending."
+              : "Can inform later replies without interrupting."}
+          </span>
+        </div>
+      )}
+      <PromptInput
         className="instruction"
         disabled={!on}
-        aria-label="Assistant instruction"
-        placeholder="Send an instruction…"
-        labels={{ send: "Send instruction", stop: "Sending instruction…" }}
+        aria-label={immediate ? "Assistant instruction" : "Assistant context"}
+        aria-describedby={on ? "guidance-hint" : undefined}
+        placeholder={
+          mailbox
+            ? "Guidance paused during voicemail"
+            : immediate
+              ? "Give an instruction now…"
+              : "Add context without interrupting…"
+        }
+        labels={
+          immediate
+            ? { send: "Send instruction", stop: "Sending instruction…" }
+            : { send: "Send context", stop: "Sending context…" }
+        }
         minRows={1}
         maxRows={3}
         maxLength={500}
@@ -603,14 +743,16 @@ export function Monitor({
           sending.current = true;
           setPending(true);
           try {
-            if (await send("instruct", value))
+            if (await send(immediate ? "instruct" : "context", value)) {
               write((current) => (current === text ? "" : current));
+              setInterrupt(false);
+            }
           } finally {
             sending.current = false;
             setPending(false);
           }
         }}
       />
-    </main>
+    </div>
   );
 }

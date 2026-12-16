@@ -14,7 +14,7 @@ import {
 } from "@/components/agents/message-bubble";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
 import { StreamingResponse } from "@/components/agents/streaming-response";
-import { Bot, Phone } from "lucide-react";
+import { Bot, Phone, StickyNote } from "lucide-react";
 import { time, type Line } from "./model";
 import "./transcript.css";
 
@@ -44,6 +44,7 @@ export function follows(previous: Line | undefined, next: Line | undefined) {
     !!next &&
     previous.role === next.role &&
     next.role !== "Operator" &&
+    next.role !== "Context" &&
     next.ms - previous.ms <= 10000
   );
 }
@@ -76,9 +77,11 @@ export const Utterance = memo(function Utterance({
   const speaker =
     role === "Remote"
       ? name || "Remote"
-      : role === "Operator"
-        ? "Your instruction"
-        : "Assistant";
+      : role === "Context"
+        ? "Your context"
+        : role === "Operator"
+          ? "Your instruction"
+          : "Assistant";
   return (
     <Message
       from={outgoing ? "user" : "assistant"}
@@ -86,20 +89,31 @@ export const Utterance = memo(function Utterance({
       animateIn={animate}
       id={id}
       data-continuation={continuation || undefined}
-      className={"message from-" + role + (located ? " located" : "")}
+      className={
+        "message from-" +
+        role +
+        (role === "Context" ? " from-Operator" : "") +
+        (located ? " located" : "")
+      }
       aria-current={located ? "true" : undefined}
     >
       <MessageContent className="gap-0">
         <MessageHeader className="speaker">
           {role === "Assistant" && <Bot aria-hidden="true" />}
           {role === "Remote" && <Phone aria-hidden="true" />}
+          {role === "Context" && <StickyNote aria-hidden="true" />}
           <strong>{speaker}</strong>
           <time>{time(ms)}</time>
-          {role === "Operator" && (
+          {(role === "Operator" || role === "Context") && (
             <MessageStatus
               className="instruction-receipt"
               status="delivered"
-              labels={{ delivered: "Instruction received" }}
+              labels={{
+                delivered:
+                  role === "Context"
+                    ? "Context received"
+                    : "Instruction received",
+              }}
             />
           )}
         </MessageHeader>
