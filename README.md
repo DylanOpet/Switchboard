@@ -50,7 +50,7 @@ Live calling uses your own [OpenAI API project](https://platform.openai.com/) an
 | “Hi, I’m Avery, Alex Reed’s AI assistant.” | **Profile → AI assistant** is the default. Add pronunciation hints and a short public reason suitable for voicemail. |
 | “Hi, this is Avery, Alex Reed’s assistant.” | **Profile → Assistant only** requires a public name. Use it only where permitted and when disclosure requirements are met. The assistant is instructed to identify itself as AI when asked. |
 | A longer conversation | **Settings → Limits** includes a 30-minute preset. The earlier of the time limit and estimated budget ends the session. Carrier fees and actual charges can exceed the estimate. |
-| An additional destination | Enter it in the call composer and choose **Allow this number**. Review or edit the list under **Settings → Allowed numbers**. |
+| An additional destination | Enter a phone number in **Destination**, choose **Add to allowed numbers**, then save a display name. Manage the list under **Settings → Allowed numbers**. |
 | Help with verification | Save optional details in **Profile**. Each review starts with none selected. You can send one during a call after checking who is asking. |
 | Someone asks to speak to you | Offer a callback or request a transfer to an allowed phone. Carrier support varies. A submitted transfer does not prove someone answered. |
 

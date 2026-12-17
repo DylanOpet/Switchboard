@@ -16,8 +16,6 @@ import {
 import {
   AudioLines,
   Info,
-  Plus,
-  Check as Approved,
   Phone,
   ShieldCheck,
   PhoneOutgoing,
@@ -26,6 +24,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { example, scenarios } from "./recap";
+import { Destination, type SaveDestination } from "./Destination";
 import { international } from "./setup";
 import { Check, Dialog, Pairs } from "./Common";
 import { MessagePreview, VoicemailEditor } from "./VoicemailEditor";
@@ -52,7 +51,7 @@ type Props = {
   config: Config;
   call: Call | null;
   review: () => void;
-  allow: () => void;
+  allow: SaveDestination;
   setup: () => void;
   reset: () => void;
   exitSimulation?: () => void;
@@ -73,54 +72,43 @@ export function Composer({
 }: Props) {
   const locked = !!call || pending;
   const dest = international(draft.destination);
-  const allowed = !!dest && config.allowlist.includes(dest);
+
   const edit = (p: Partial<Draft>) => change({ ...draft, ...p });
+  const setDestination = (value: string) =>
+    edit({
+      destination: value,
+      voicemail:
+        dest === international(value)
+          ? draft.voicemail
+          : { ...draft.voicemail, callback: "" },
+    });
   return (
     <aside>
       <div className="flex items-center justify-between">
         <h2>Call composer</h2>
       </div>
       <fieldset disabled={locked}>
-        <label>
-          Destination
-          <Field
-            leftIcon={<Phone />}
-            type="tel"
-            value={call ? phone(draft.destination) : draft.destination}
-            autoComplete="off"
-            placeholder="+1 (415) 555-0142"
-            maxLength={32}
-            onChange={(value) =>
-              edit({
-                destination: value,
-                voicemail:
-                  dest === international(value)
-                    ? draft.voicemail
-                    : { ...draft.voicemail, callback: "" },
-              })
-            }
+        {draft.live && !call ? (
+          <Destination
+            value={draft.destination}
+            config={config}
+            change={setDestination}
+            save={allow}
+            locked={locked}
           />
-        </label>
-        {draft.live && !call && dest && (
-          <div className="quick-allow" aria-live="polite">
-            {dest === config.caller ? (
-              <span className="warning">
-                Choose a different number from your caller ID.
-              </span>
-            ) : allowed ? (
-              <span className="safe">
-                <Approved />
-                {config.allowlistNames?.[dest]
-                  ? `Allowed · ${config.allowlistNames[dest]}`
-                  : "Allowed number"}
-              </span>
-            ) : (
-              <Button type="button" className="link-button" onClick={allow}>
-                <Plus />
-                Allow this number
-              </Button>
-            )}
-          </div>
+        ) : (
+          <label>
+            Destination
+            <Field
+              leftIcon={<Phone />}
+              type="tel"
+              value={call ? phone(draft.destination) : draft.destination}
+              autoComplete="off"
+              placeholder="+1 (415) 555-0142"
+              maxLength={32}
+              onChange={setDestination}
+            />
+          </label>
         )}
         <VoiceChoice
           label="Assistant voice"

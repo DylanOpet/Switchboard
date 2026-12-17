@@ -16,9 +16,7 @@ export function AllowedNumbers({
   config: Config;
   change: (patch: Partial<Config>) => void;
 }) {
-  const [editing, setEditing] = useState<Entry | null>(null);
-  const [original, setOriginal] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [editor, open] = useState<Entry | null | undefined>();
   const tableSpace = useRef<HTMLDivElement>(null);
   const [tableHeight, setTableHeight] = useState(240);
   useLayoutEffect(() => {
@@ -34,32 +32,6 @@ export function AllowedNumbers({
     number,
     name: config.allowlistNames?.[number] ?? "",
   }));
-  function edit(entry?: Entry) {
-    setOriginal(entry?.number ?? null);
-    setEditing(entry ?? { name: "", number: "+1" });
-    setError("");
-  }
-  function save() {
-    if (!editing) return;
-    const number = international(editing.number);
-    if (!number) return setError("Enter a phone number with its country code.");
-    if (number !== original && config.allowlist.includes(number))
-      return setError("This number is already allowed.");
-    if (!original && rows.length >= 100)
-      return setError("You can add up to 100 allowed numbers.");
-    const name = editing.name.trim();
-    if (!name) return setError("Enter a display name.");
-    const names = { ...config.allowlistNames };
-    if (original) delete names[original];
-    names[number] = name;
-    change({
-      allowlist: original
-        ? config.allowlist.map((item) => (item === original ? number : item))
-        : [...config.allowlist, number],
-      allowlistNames: names,
-    });
-    setEditing(null);
-  }
   const columns: TableColumn<Entry>[] = [
     {
       key: "name",
@@ -84,7 +56,7 @@ export function AllowedNumbers({
           <Button
             className="icon"
             aria-label={"Edit " + (row.name || phone(row.number))}
-            onClick={() => edit(row)}
+            onClick={() => open(row)}
           >
             <Pencil />
           </Button>
@@ -115,7 +87,7 @@ export function AllowedNumbers({
             Only these numbers can receive live calls or transfers.
           </p>
         </div>
-        <Button onClick={() => edit()}>
+        <Button onClick={() => open(null)}>
           <Plus /> Add number
         </Button>
       </div>
@@ -138,58 +110,143 @@ export function AllowedNumbers({
           </EmptyState>
         )}
       </div>
-      {editing && (
-        <Dialog
-          styleName="number-editor"
-          heading={original ? "Edit allowed number" : "Add allowed number"}
-          close={() => setEditing(null)}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              save();
-            }}
-          >
-            <div className="dialog-body form-stack">
-              <label>
-                Display name
-                <Field
-                  autoFocus
-                  leftIcon={<UserRound />}
-                  maxLength={100}
-                  value={editing.name}
-                  onChange={(name) => setEditing({ ...editing, name })}
-                  placeholder="e.g. My phone"
-                />
-              </label>
-              <label>
-                Phone number
-                <Field
-                  type="tel"
-                  leftIcon={<Phone />}
-                  autoComplete="off"
-                  maxLength={32}
-                  value={editing.number}
-                  onChange={(number) => setEditing({ ...editing, number })}
-                />
-              </label>
-              <p className="muted">
-                Include the country code. The number becomes allowed when you
-                save settings.
-              </p>
-              {error && <Problem>{error}</Problem>}
-            </div>
-            <div className="actions">
-              <Button type="button" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" className="primary">
-                {original ? "Save number" : "Add number"}
-              </Button>
-            </div>
-          </form>
-        </Dialog>
+      {editor !== undefined && (
+        <NumberEditor
+          config={config}
+          initial={editor ?? { name: "", number: "+1" }}
+          original={editor?.number}
+          onSave={change}
+          close={() => open(undefined)}
+        />
       )}
     </section>
+  );
+}
+
+export function NumberEditor({
+  config,
+  initial,
+  original,
+  immediate = false,
+  onSave,
+  close,
+}: {
+  config: Config;
+  initial: Entry;
+  original?: string;
+  immediate?: boolean;
+  onSave: (
+    patch: Pick<Config, "allowlist" | "allowlistNames">,
+    number: string,
+  ) => void | Promise<void>;
+  close: () => void;
+}) {
+  const [editing, setEditing] = useState(initial);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    nameInput.current?.focus({ preventScroll: true });
+  }, []);
+  async function save() {
+    if (saving) return;
+    const number = international(editing.number);
+    if (
+      !number ||
+      (immediate && number.startsWith("+1") && number.length !== 12)
+    )
+      return setError("Enter a phone number with its country code.");
+    if (immediate && number === international(config.caller))
+      return setError("Choose a different number from your caller ID.");
+    if (number !== original && config.allowlist.includes(number))
+      return setError("This number is already allowed.");
+    if (!original && config.allowlist.length >= 100)
+      return setError("You can add up to 100 allowed numbers.");
+    const name = editing.name.trim();
+    if (!name) return setError("Enter a display name.");
+    const names = { ...config.allowlistNames };
+    if (original) delete names[original];
+    names[number] = name;
+    setSaving(true);
+    try {
+      await onSave(
+        {
+          allowlist: original
+            ? config.allowlist.map((item) =>
+                item === original ? number : item,
+              )
+            : [...config.allowlist, number],
+          allowlistNames: names,
+        },
+        number,
+      );
+      close();
+    } catch (reason) {
+      setError(String(reason));
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      styleName="number-editor"
+      heading={original ? "Edit allowed number" : "Add allowed number"}
+      close={() => {
+        if (!saving) close();
+      }}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="dialog-body form-stack">
+          <label>
+            Display name
+            <Field
+              ref={nameInput}
+              disabled={saving}
+              leftIcon={<UserRound />}
+              maxLength={100}
+              value={editing.name}
+              onChange={(name) => setEditing({ ...editing, name })}
+              placeholder="e.g. My phone"
+            />
+          </label>
+          <label>
+            Phone number
+            <Field
+              type="tel"
+              disabled={saving}
+              leftIcon={<Phone />}
+              autoComplete="off"
+              maxLength={32}
+              value={editing.number}
+              onChange={(number) => setEditing({ ...editing, number })}
+            />
+          </label>
+          <p className="muted">
+            {immediate
+              ? "Adding this number allows live calls and transfers. No call will be placed."
+              : "Include the country code. The number becomes allowed when you save settings."}
+          </p>
+          {error && <Problem>{error}</Problem>}
+        </div>
+        <div className="actions">
+          <Button type="button" disabled={saving} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            className="primary"
+            disabled={saving}
+            pending={saving}
+            pendingText="Adding…"
+          >
+            {original ? "Save number" : "Add number"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

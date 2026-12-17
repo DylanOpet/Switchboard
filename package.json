@@ -1,7 +1,7 @@
 {
   "name": "switchboard",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A desktop console for supervised GPT-Live SIP calls",
   "license": "MIT",
   "repository": "github:DylanOpet/Switchboard",

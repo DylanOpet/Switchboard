@@ -27,7 +27,6 @@ import {
 } from "./model";
 import { Wordmark } from "./Common";
 import {
-  allowedConfig,
   firstRun,
   newDraft,
   useConnections,
@@ -187,16 +186,14 @@ export default function App() {
       inFlight.current = false;
     }
   }
-  async function allow() {
-    if (active || pending || !draft.live) return;
-    wait(true);
-    await attempt(async () => {
-      const saved = await api<Config>("configure", {
-        config: allowedConfig(config, draft.destination),
-      });
-      configure(saved);
+  async function allow(patch: Pick<Config, "allowlist" | "allowlistNames">) {
+    if (call || pending || !draft.live)
+      throw new Error("Finish the current action first.");
+    fail("");
+    const saved = await api<Config>("configure", {
+      config: { ...config, ...patch },
     });
-    wait(false);
+    configure(saved);
   }
   useEffect(() => {
     if (!active) return;

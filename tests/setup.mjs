@@ -547,8 +547,15 @@ async function guide(width, height, reduce) {
   await go("Back");
   assert.ok(!(await page.getByLabel("Record audio locally").isChecked()));
   await fill("Destination", "+1 415 555 0198");
-  await go("Allow this number");
-  await page.getByText("Allowed number", { exact: true }).waitFor();
+  await page.getByRole("option", { name: /Add to allowed numbers/ }).click();
+  const quick = page.getByRole("dialog", { name: "Add allowed number" });
+  assert.equal(
+    await quick.getByLabel("Phone number").inputValue(),
+    "+1 (415) 555-0198",
+  );
+  await quick.getByLabel("Display name").fill("Sample contact");
+  await quick.getByRole("button", { name: "Add number", exact: true }).click();
+  await page.getByText("Allowed · Sample contact", { exact: true }).waitFor();
   await go("Settings");
   await go("Allowed numbers");
   const allowedTable = page.getByRole("table", { name: "Allowed numbers" });

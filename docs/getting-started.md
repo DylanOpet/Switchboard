@@ -132,6 +132,10 @@ Keep your mobile, the desktop app and the Telnyx portal nearby. A prepared draft
 
 ![The console shows the two speaker tracks, current call status and transcript](images/console.png)
 
-The allowlist controls who Switchboard can call or transfer to. An empty list blocks both. For future calls, use **Allow this number** in the composer or open **Settings → Allowed numbers**. Choose **Add number**, enter a display name and phone number, then choose **Save settings**. You can edit or remove entries in the same table. Existing numbers remain allowed and appear as unnamed until you edit them. You only need to change the Telnyx portal if the carrier restricts the destination.
+The allowlist controls who Switchboard can call or transfer to. An empty list blocks both. In the live composer, type a name or part of a phone number in **Destination**. Use the arrow keys to highlight a contact, then press **Tab** or **Enter**, or click a match. **Esc** dismisses the list. Search uses local allowed numbers only.
+
+For a new destination, enter the full number and choose **Add to allowed numbers**. Enter a display name, check the prefilled number, then choose **Add number**. This saves it immediately for calls and transfers and fills in the destination. Dialing still requires review and authorization.
+
+To edit or remove contacts, open **Settings → Allowed numbers** and choose **Save settings** after your changes. Existing unnamed entries can still be found by number. You only need to change the Telnyx portal if the carrier restricts the destination.
 
 If the connection drops or status becomes uncertain, [check the original call before redialing](troubleshooting.md#call-status-is-unknown). When you are ready, explore [live instructions, keypad tones and handoff](call-controls.md).

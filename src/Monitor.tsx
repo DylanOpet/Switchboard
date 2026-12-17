@@ -514,7 +514,9 @@ export function Monitor({
   const on = call?.phase === "connected",
     done = call && !busy(call);
   const phase = call?.phase ?? "ready";
-  const label = call?.destination || draft.destination;
+  const label =
+    call?.destination ||
+    (draft.live && /\p{L}/u.test(draft.destination) ? "" : draft.destination);
   useEffect(() => {
     setAuto(true);
   }, [call?.id]);
