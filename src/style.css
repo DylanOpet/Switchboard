@@ -419,6 +419,19 @@ textarea:disabled {
 .voicemail-editor {
   margin-top: -10px;
 }
+.mail-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 13px;
+}
+#voicemail-length {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+}
 .voicemail-editor .mail-mode {
   color: var(--muted);
   font-size: 13px;

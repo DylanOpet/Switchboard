@@ -1,10 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { defaultProfile, initial } from "./model";
-import { suggestedBody, voicemailPreview } from "./voicemail";
+import { splitObjective, suggestedBody, voicemailPreview } from "./voicemail";
 import { localRecap } from "./recap";
 
 const identity = defaultProfile.identity;
 describe("Public voicemail", () => {
+  it("separates exactly two paragraphs and keeps wrapped lines together", () => {
+    expect(
+      splitObjective(
+        "Call about service.\r\n \r\nPlease call back.\r\nThank you.",
+      ),
+    ).toEqual({
+      objective: "Call about service.",
+      message: "Please call back.\r\nThank you.",
+    });
+    for (const input of [
+      "one\nline",
+      "one\n\n",
+      "one\n\ntwo\n\nprivate",
+      "\n\nbody",
+    ]) {
+      expect(splitObjective(input)).toBeNull();
+    }
+  });
+
+  it("prioritizes explicit cancellations over a mention of not rescheduling", () => {
+    expect(
+      suggestedBody({
+        objective: "Cancel all remaining appointments. No need to reschedule.",
+        topic: "",
+      }),
+    ).toBe("I’m calling about an appointment cancellation.");
+  });
   it("picks a general phrase locally and never quotes arbitrary objective details", () => {
     const draft = initial(true);
     draft.objective =

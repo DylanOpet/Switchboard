@@ -335,17 +335,20 @@ export function Disclosure({
   children,
   className,
   reveal,
+  defaultOpen,
 }: {
   title: ReactNode;
   children: ReactNode;
   className?: string;
   reveal?: boolean;
+  defaultOpen?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   return (
     <Collapsible
       ref={root}
       className={cn("sb-disclosure", className)}
+      defaultOpen={defaultOpen}
       onOpenChange={(open) => {
         if (reveal && open)
           requestAnimationFrame(() =>

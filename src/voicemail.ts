@@ -7,6 +7,16 @@ import {
   type Pickup,
 } from "./model";
 
+export const messageLimit = 1200;
+
+// Only split an unambiguous pair in the composer. The second paragraph
+// becomes an editable custom message, never part of the live prompt.
+export function splitObjective(value: string) {
+  const parts = value.trim().split(/\r?\n(?:[ \t]*\r?\n)+/);
+  if (parts.length !== 2) return null;
+  return { objective: parts[0].trim(), message: parts[1].trim() };
+}
+
 // Only an explicit public topic or a canned phrase can cross this boundary.
 // The native review re-creates and binds the final wording to its own token.
 export function suggestedBody(draft: Pick<Draft, "objective" | "topic">) {

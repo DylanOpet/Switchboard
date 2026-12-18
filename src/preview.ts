@@ -20,6 +20,7 @@ import { example, scenarios } from "./recap";
 import {
   isMailbox,
   isScreening,
+  messageLimit,
   voicemailPreview,
   suggestedBody,
 } from "./voicemail";
@@ -331,6 +332,11 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
         throw Error("Enter a number with country code and an objective.");
       const intro = introduction(profile.identity, draft.topic);
       const script = voicemailPreview(draft, profile.identity);
+      if (
+        draft.voicemail.mode === "custom" &&
+        Array.from(draft.voicemail.message).length > messageLimit
+      )
+        throw Error("Shorten the voicemail message before review.");
       if (script !== null && (!script || /[<>]/.test(script)))
         throw Error("Enter a voicemail message without angle brackets.");
       if (

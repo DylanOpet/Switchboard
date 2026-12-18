@@ -1,7 +1,8 @@
 import { PhoneOff, Voicemail } from "lucide-react";
+import { useCallback } from "react";
 import { Card } from "@/components/motion/card";
 import { PromptEditor } from "@/components/agents/prompt-input";
-import { Choice, Disclosure } from "./Controls";
+import { Button, Choice, Disclosure } from "./Controls";
 import {
   phone,
   type Config,
@@ -9,7 +10,7 @@ import {
   type Identity,
   type VoicemailPlan,
 } from "./model";
-import { suggestedBody, voicemailPreview } from "./voicemail";
+import { messageLimit, suggestedBody, voicemailPreview } from "./voicemail";
 import { international } from "./setup";
 
 export function MessagePreview({ script }: { script: string | null }) {
@@ -37,12 +38,16 @@ export function MessagePreview({ script }: { script: string | null }) {
 }
 
 export function VoicemailEditor({
+  separated,
+  undo,
   draft,
   identity,
   config,
   disabled,
   onChange,
 }: {
+  separated: boolean;
+  undo: () => void;
   draft: Draft;
   identity: Identity;
   config: Config;
@@ -50,6 +55,18 @@ export function VoicemailEditor({
   onChange: (next: VoicemailPlan) => void;
 }) {
   const plan = draft.voicemail;
+  const count = Array.from(plan.message).length;
+  // Keep typing at the end of the transferred text, even if the first
+  // keystroke after the blank line mounted the editor.
+  const focusMessage = useCallback(
+    (field: HTMLTextAreaElement | null) => {
+      if (!field || !separated || field.matches(":disabled")) return;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+      field.scrollIntoView({ block: "nearest" });
+    },
+    [separated],
+  );
   const callbacks = (draft.live ? config.allowlist : ["+14155550188"]).filter(
     (n) =>
       n !== international(draft.destination) &&
@@ -59,6 +76,7 @@ export function VoicemailEditor({
     onChange({ ...plan, ...patch });
   return (
     <Disclosure
+      defaultOpen={separated}
       className="intro-editor voicemail-editor"
       title={
         <>
@@ -75,6 +93,12 @@ export function VoicemailEditor({
       }
       reveal
     >
+      {separated && !disabled && (
+        <div className="mail-split" role="status">
+          <span>Paragraph 2 moved to voicemail.</span>
+          <Button onClick={undo}>Undo</Button>
+        </div>
+      )}
       <Choice<VoicemailPlan["mode"]>
         label="Voicemail action"
         value={plan.mode}
@@ -102,10 +126,22 @@ export function VoicemailEditor({
             className="draft-editor"
             value={plan.message}
             placeholder="What should your assistant say?"
-            maxLength={320}
+            rows={5}
+            ref={focusMessage}
+            aria-invalid={count > messageLimit}
+            aria-describedby="voicemail-length"
             onValueChange={(message) => update({ message })}
           />
         </label>
+      )}
+      {plan.mode === "custom" && (
+        <small
+          id="voicemail-length"
+          className={count > messageLimit ? "danger" : "muted"}
+        >
+          {count > messageLimit ? "Shorten the message to review. " : ""}
+          {count} / {messageLimit} characters
+        </small>
       )}
       {plan.mode !== "none" && (
         <div className="field-name">

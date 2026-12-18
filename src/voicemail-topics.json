@@ -5,6 +5,16 @@
   ],
   [
     [
+      "cancel all appointments",
+      "cancel all remaining appointments",
+      "cancel any remaining appointments",
+      "cancel the remaining appointments",
+      "confirm cancellation"
+    ],
+    "I’m calling about an appointment cancellation."
+  ],
+  [
+    [
       "reschedule",
       "rescheduling",
       "move my appointment",

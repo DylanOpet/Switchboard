@@ -28,6 +28,7 @@ import { Destination, type SaveDestination } from "./Destination";
 import { international } from "./setup";
 import { Check, Dialog, Pairs } from "./Common";
 import { MessagePreview, VoicemailEditor } from "./VoicemailEditor";
+import { splitObjective, messageLimit } from "./voicemail";
 import {
   busy,
   time,
@@ -74,6 +75,27 @@ export function Composer({
   const dest = international(draft.destination);
 
   const edit = (p: Partial<Draft>) => change({ ...draft, ...p });
+  const [moved, setMoved] = useState(false);
+  const separated = moved && draft.voicemail.mode === "custom";
+  const canSplit =
+    draft.voicemail.mode === "suggested" && !draft.voicemail.message;
+  const showHint = canSplit && !locked && !splitObjective(draft.objective);
+  const overLimit =
+    draft.voicemail.mode === "custom" &&
+    Array.from(draft.voicemail.message).length > messageLimit;
+  function editObjective(value: string, caret: number) {
+    const pair =
+      canSplit &&
+      caret === value.length &&
+      !splitObjective(draft.objective) &&
+      splitObjective(value);
+    if (!pair) return edit({ objective: value });
+    setMoved(true);
+    edit({
+      objective: pair.objective,
+      voicemail: { ...draft.voicemail, mode: "custom", message: pair.message },
+    });
+  }
   const setDestination = (value: string) =>
     edit({
       destination: value,
@@ -117,16 +139,25 @@ export function Composer({
           disabled={locked}
           onChange={(voice) => edit({ voice })}
         />
-        <label>
-          Call objective
+        <div>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">
+            <label htmlFor="call-objective">Call objective</label>
+            {showHint && (
+              <span id="objective-hint" className="muted text-xs">
+                Blank line for voicemail
+              </span>
+            )}
+          </div>
           <PromptEditor
+            id="call-objective"
+            aria-describedby={showHint ? "objective-hint" : undefined}
             className="draft-editor"
             value={draft.objective}
             placeholder="What should the assistant accomplish?"
             maxLength={3000}
-            onValueChange={(objective) => edit({ objective })}
+            onValueChange={editObjective}
           />
-        </label>
+        </div>
         <Disclosure
           className="intro-editor"
           title={
@@ -153,11 +184,23 @@ export function Composer({
           </p>
         </Disclosure>
         <VoicemailEditor
+          key={separated ? "separate" : "regular"}
+          separated={separated}
+          undo={() => {
+            setMoved(false);
+            edit({
+              objective: draft.objective + "\n\n" + draft.voicemail.message,
+              voicemail: { ...draft.voicemail, mode: "suggested", message: "" },
+            });
+          }}
           draft={draft}
           identity={identity}
           config={config}
           disabled={locked}
-          onChange={(voicemail) => edit({ voicemail })}
+          onChange={(voicemail) => {
+            setMoved(separated && voicemail.mode === "custom");
+            edit({ voicemail });
+          }}
         />
         {draft.live && (
           <Check
@@ -182,7 +225,11 @@ export function Composer({
           New call
         </Button>
       ) : (
-        <Button className="primary w-full" onClick={review} disabled={locked}>
+        <Button
+          className="primary w-full"
+          onClick={review}
+          disabled={locked || overLimit}
+        >
           {call ? (
             "Call in progress"
           ) : (

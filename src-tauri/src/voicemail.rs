@@ -34,12 +34,15 @@ impl Voicemail {
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
-            profile::normalize(&mut self.message, 320)?;
-            if self.message.is_empty() || self.message.contains(['<', '>']) {
+            if self.message.is_empty()
+                || self.message.contains(['<', '>'])
+                || self.message.chars().count() > 1200
+            {
                 return Err(
-                    "Enter a voicemail message of 1–320 characters without angle brackets.".into(),
+                    "Enter a voicemail message of 1–1200 characters without angle brackets.".into(),
                 );
             }
+            profile::normalize(&mut self.message, 1200)?;
         } else {
             self.message.clear();
         }
@@ -183,13 +186,32 @@ mod tests {
         assert!(off.draft.voicemail.callback.is_empty());
     }
     #[test]
+    fn long_approved_body_stays_complete_and_out_of_screening() {
+        let r = review(true);
+        let mut d = r.draft;
+        d.objective = "Cancel all remaining appointments. No need to reschedule.".into();
+        d.voicemail.mode = Mode::Custom;
+        d.voicemail.message = "A".repeat(1199) + ".";
+        let out = Review::new(d, r.config).unwrap();
+        assert_eq!(
+            suggestion(&out.draft),
+            "I’m calling about an appointment cancellation."
+        );
+        assert!(out
+            .voicemail_preview
+            .unwrap()
+            .ends_with(&out.draft.voicemail.message));
+        assert!(!out.greeting.contains(&out.draft.voicemail.message));
+    }
+
+    #[test]
     fn untrusted_empty_or_oversized_custom_messages_fail_before_authorization() {
         let r = review(true);
         let mut draft = r.draft;
         draft.voicemail.mode = Mode::Custom;
         for invalid in [
             "   ".to_owned(),
-            "x".repeat(321),
+            "x".repeat(1201),
             "foo </say> hello".to_owned(),
             "foo\u{0}bar".to_owned(),
         ] {

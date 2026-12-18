@@ -126,9 +126,47 @@ export async function testVoicemail(browser, origin, bridge) {
       .locator("aside .session")
       .getByText("30:00", { exact: true })
       .waitFor();
+    const objective = page.getByRole("textbox", { name: "Call objective" });
+    const splitBody = page.getByLabel("Message after greeting");
+    const instructions =
+      "Cancel all remaining appointments. No need to reschedule.";
+    const words =
+      "I’m following up on the email about our studio booking. Please cancel the Friday session and all remaining sessions at this location. There’s no need to move the reservations to another studio. Please send a confirmation to the address you already have on file. Thanks for all your help over the past year, and happy holidays.";
+    await objective.fill(instructions + "\n\n" + words);
+    await splitBody.waitFor();
+    assert.equal(await objective.inputValue(), instructions);
+    assert.equal(await splitBody.inputValue(), words);
     await page
-      .getByRole("textbox", { name: "Call objective" })
-      .fill("Reschedule a dentist appointment. Account ID 19377.");
+      .locator("aside .mail-preview")
+      .getByText(words, { exact: false })
+      .waitFor();
+    await shot("paragraph");
+    await button("Review simulation").click();
+    await choose(dialog, "Rehearsal", "voicemail");
+    await dialog.getByText(instructions, { exact: true }).waitFor();
+    await dialog.getByText(words, { exact: false }).waitFor();
+    await shot("paragraph-review");
+    await button("Back").click();
+    await button("Undo").click();
+    assert.equal(await objective.inputValue(), instructions + "\n\n" + words);
+    await objective.press("End");
+    await objective.press("!");
+    assert.equal(
+      await objective.inputValue(),
+      instructions + "\n\n" + words + "!",
+    );
+    await objective.fill(instructions);
+    await objective.press("Enter");
+    await objective.press("Enter");
+    await page.keyboard.type("Please cancel the visits.");
+    assert.equal(await splitBody.inputValue(), "Please cancel the visits.");
+    await splitBody.fill("x".repeat(1201));
+    assert.ok(await button("Review simulation").isDisabled());
+    await splitBody.fill("Please cancel the visits.");
+    await objective.fill("Other notes.\n\nKeep this private.");
+    assert.equal(await splitBody.inputValue(), "Please cancel the visits.");
+    await button("Undo").click();
+    await objective.fill("Reschedule a dentist appointment. Account ID 19377.");
     const disclosure = page.locator(".voicemail-editor .disclosure");
     await disclosure.click();
     const draft = page.locator("aside .mail-preview");

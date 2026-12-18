@@ -26,10 +26,14 @@ Expand **Introduction** in the composer. Enter a short **Opening topic**, such a
 
 Expand **Voicemail** under **Introduction**. Choose what should happen if a mailbox answers this call.
 
+For a separate voicemail, start in **From objective** and paste two paragraphs into **Call objective** with a blank line between them. Switchboard keeps paragraph one as the live instructions and moves paragraph two into **Write a message**. You can also type the two paragraphs. Choose **Undo** to put them back together. A single line break stays in your instructions. Existing custom messages and **Hang up without a message** take precedence.
+
+Write just the words to say after the greeting. Switchboard adds the introduction for you. Check the full **Voicemail preview** before authorizing. If you have more than two paragraphs, use **Write a message** directly.
+
 | Choice | What the assistant receives |
 | --- | --- |
 | **From objective** | Your public opening topic, or a short phrase selected locally from common topics. Unrecognized objectives use “I’m following up on a request.” |
-| **Write a message** | Up to 320 characters after the public greeting. Write only what anyone with access to the mailbox may hear. |
+| **Write a message** | Up to 1,200 characters after the public greeting. Keep it short enough for the mailbox. Write only what anyone with access to the mailbox may hear. |
 | **Hang up without a message** | Switchboard requests a hang-up when it detects a mailbox. |
 
 The preview includes the public greeting, the recording notice if selected, and an optional **Callback number**. To include a number, choose a different allowed phone from the list. This authorizes reading that number in the message. It grants no transfer permission. Switchboard never fills this field from your private profile. Changing the destination clears the callback selection.

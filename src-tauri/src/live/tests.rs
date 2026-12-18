@@ -251,7 +251,10 @@ fn screening_to_voicemail_sends_on_the_quiet_tail_before_any_more_speech() {
     r.config.seconds = 1800;
     r.config.budget = 1.50;
     r.draft.voicemail.mode = crate::voicemail::Mode::Custom;
-    r.draft.voicemail.message = "Could you move my appointment to Friday?".into();
+    r.draft.voicemail.message = format!(
+        "Could you move my appointment to Friday? {}Thank you.",
+        "A long reviewed message. ".repeat(18)
+    );
     let r = Review::new(r.draft, r.config).unwrap();
     let wire = body(&r, &secrets()).unwrap();
     assert!(!wire.to_string().contains("move my appointment"));
