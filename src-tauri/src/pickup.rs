@@ -13,6 +13,18 @@ pub const fn default_timeout() -> u32 {
     90
 }
 
+/// Retain an outcome, never the approved text. Even a full transcript
+/// and outgoing audio don't establish what the remote system saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VoicemailStatus {
+    Disabled,
+    NotSent,
+    Unverified,
+    Incomplete,
+    Attempted,
+}
+
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Pickup {
@@ -22,19 +34,25 @@ pub enum Pickup {
     Waiting,
     Conversation,
     Hold,
+    PhoneMenu,
     Voicemail,
     WaitingTone,
     SendingMessage,
     LeavingMessage,
+    MailboxMenu,
 }
 impl Pickup {
     pub fn automated(self) -> bool {
-        matches!(self, Self::Screening | Self::Waiting) || self.mailbox()
+        matches!(self, Self::Screening | Self::Waiting | Self::PhoneMenu) || self.mailbox()
     }
     pub fn mailbox(self) -> bool {
         matches!(
             self,
-            Self::Voicemail | Self::WaitingTone | Self::SendingMessage | Self::LeavingMessage
+            Self::Voicemail
+                | Self::WaitingTone
+                | Self::SendingMessage
+                | Self::LeavingMessage
+                | Self::MailboxMenu
         )
     }
 }
@@ -57,11 +75,13 @@ pub struct Listener {
     // the tone in separate turns. Never carry this evidence to a person.
     screening_result: Option<ScreeningResult>,
     mailbox_unavailable: bool,
+    recording_invited: bool,
     tone: tone::Tone,
     since: u64,
     keep_waiting: bool,
     person: bool,
     sent_at: Option<u64>,
+    manual: bool,
     output_audio: bool,
     playout_until: u64,
 }
@@ -106,7 +126,7 @@ fn screening(text: &str) -> bool {
         ],
     )
 }
-fn mailbox(text: &str) -> bool {
+fn recording_prompt(text: &str) -> bool {
     // A mere mention of voicemail, or a request to record a name, is
     // insufficient. Require a recognizable mailbox prompt.
     any(
@@ -115,6 +135,11 @@ fn mailbox(text: &str) -> bool {
             "please leave a message",
             "please leave your message",
             "please record your message",
+            "please record a message",
+            "record your message at the",
+            "record a message after the",
+            "at the beep record your message",
+            "at the tone record your message",
             "record your message after",
             "record a message at the",
             "leave me a message after",
@@ -128,6 +153,14 @@ fn mailbox(text: &str) -> bool {
             "leave your message after",
             "leave a message at the",
             "leave your message at the",
+        ],
+    )
+}
+
+fn mailbox_announcement(text: &str) -> bool {
+    any(
+        text,
+        &[
             "forwarded to an automatic voice",
             "forwarded to an automated voice",
             "forwarded to voicemail",
@@ -136,6 +169,80 @@ fn mailbox(text: &str) -> bool {
             "you ve reached the voicemail",
             "you have reached the voice mail",
             "you ve reached the voice mail",
+        ],
+    )
+}
+
+// The announcement and hold music can precede the mailbox by minutes.
+// A menu option leading to voicemail is not itself a recording invitation.
+fn business_greeting(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "appreciate your patience",
+            "thank you for your patience",
+            "thank you for calling",
+            "thanks for calling",
+            "welcome to ",
+            "you have reached",
+            "you ve reached",
+            "currently assisting",
+            "we are closed",
+            "our business hours",
+            "our office is",
+            "currently unavailable",
+            "please listen carefully",
+            "menu options",
+            "call may be recorded",
+            "all of our agents",
+            "your position in",
+        ],
+    )
+}
+
+fn menu_option(text: &str) -> bool {
+    text.split_whitespace()
+        .any(|word| matches!(word, "press" | "dial" | "select"))
+}
+
+// Transcription may run a menu and the next recording prompt together.
+// An option *to* leave a message is not an instruction to start recording.
+fn recording_after_menu(text: &str) -> bool {
+    let Some((_, rest)) = ["press ", "dial ", "select "]
+        .iter()
+        .filter_map(|key| text.rfind(key).map(|i| (i, &text[i + key.len()..])))
+        .max_by_key(|(i, _)| *i)
+    else {
+        return false;
+    };
+    any(
+        rest,
+        &[
+            "at the tone please record your message",
+            "at the beep please record your message",
+            "after the tone please record your message",
+            "after the beep please record your message",
+        ],
+    )
+}
+
+// These are post-recording prompts. In particular, "when finished,
+// hang up or press pound for further options" is still a greeting.
+fn review_menu(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "to review re record",
+            "to review rerecord",
+            "to re record your message",
+            "to rerecord your message",
+            "to review your message press",
+            "to mark your message urgent",
+            "to mark your message private",
+            "to send your message as is",
+            "your message has been sent",
+            "your message was sent",
+            "to send a message to another subscriber",
         ],
     )
 }
@@ -246,20 +353,25 @@ fn screener_followup(text: &str) -> bool {
 }
 
 fn direct_reply(text: &str) -> bool {
-    any(
-        text,
-        &[
-            "how can i help",
-            "who is this",
-            "how may i help",
-            "who s calling",
-            "who is speaking",
-            "what can i do for you",
-            "what s this about",
-            "can you hear me",
-            "who am i speaking",
-        ],
-    )
+    (text.contains("this is ") && text.ends_with(" speaking"))
+        || any(
+            text,
+            &[
+                "how can i help",
+                "who is this",
+                "how may i help",
+                "who s calling",
+                "who is speaking",
+                "what can i do for you",
+                "what s this about",
+                "can you hear me",
+                "who am i speaking",
+                "how can i assist",
+                "how may i assist",
+                "how can we help",
+                "how may we help",
+            ],
+        )
 }
 fn hold(text: &str) -> bool {
     any(
@@ -283,9 +395,23 @@ fn hold(text: &str) -> bool {
             "remain on the line",
             "representatives are",
             "estimated wait",
-            "press one",
-            "press 1",
-            "for english press",
+        ],
+    )
+}
+
+fn personal_hold(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "while i check",
+            "can you hold",
+            "would you hold",
+            "could you hold",
+            "let me check",
+            "let me look",
+            "give me a moment",
+            "hang on a moment",
+            "put you on hold",
         ],
     )
 }
@@ -318,6 +444,7 @@ impl Listener {
         // Don't prompt a second message if the model has already started
         // speaking after the tone, including before a queued write.
         self.last_tone = None;
+        self.manual = false;
         self.last_activity = now;
         self.last_output = Some(now);
         if self.stage == Pickup::Screening {
@@ -346,12 +473,16 @@ impl Listener {
         if active {
             self.last_activity = now;
             self.last_tone = None;
+            self.manual = false;
         }
         if self.person || self.sent_at.is_some() || self.script.is_none() {
             return;
         }
         for p in raw.chunks_exact(2) {
-            if self.tone.sample(i16::from_le_bytes([p[0], p[1]])) && self.last_word.is_some() {
+            if self.tone.sample(i16::from_le_bytes([p[0], p[1]]))
+                && self.last_word.is_some()
+                && (self.recording_invited || !self.tone.low_frequency())
+            {
                 self.last_tone = Some(now);
             }
         }
@@ -379,24 +510,40 @@ impl Listener {
         }
         self.last_activity = now;
         self.last_word = Some(now);
-        if self.stage.mailbox()
-            && (new_turn || self.turn_start > self.since)
-            && (direct_reply(&text)
-                || hold(&text)
-                || matches!(text.as_str(), "hello" | "hello there" | "yes hello"))
-        {
-            self.disarm(now);
-            return;
-        }
-        if hold(&text) && !self.stage.mailbox() {
-            self.disarm(now);
-            self.change(Pickup::Hold, now);
-            return;
-        }
+        self.manual = false;
         if self.person {
             if self.stage == Pickup::Hold && new_turn && !hold(&text) {
                 self.change(Pickup::Conversation, now);
+            } else if hold(&text) {
+                self.change(Pickup::Hold, now);
             }
+            return;
+        }
+        if self.stage == Pickup::MailboxMenu {
+            return;
+        }
+        if review_menu(&text)
+            && !any(
+                &text,
+                &[
+                    "when you have finished",
+                    "when finished recording",
+                    "after you record",
+                ],
+            )
+        {
+            self.script = None;
+            self.last_tone = None;
+            self.change(Pickup::MailboxMenu, now);
+            return;
+        }
+        if self.stage.mailbox()
+            && (new_turn || self.turn_start > self.since)
+            && (direct_reply(&text)
+                || personal_hold(&text)
+                || matches!(text.as_str(), "hello" | "hello there" | "yes hello"))
+        {
+            self.disarm(now);
             return;
         }
         if closed_mailbox(&text) {
@@ -405,17 +552,58 @@ impl Listener {
             self.change(Pickup::Voicemail, now);
             return;
         }
+        let menu = menu_option(&text) && !recording_after_menu(&text);
+        let prompt = !menu && recording_prompt(&text);
         if self.stage.mailbox() {
+            if self.sent_at.is_none()
+                && !self.mailbox_unavailable
+                && !prompt
+                && (hold(&text)
+                    || (menu
+                        && any(
+                            &text,
+                            &[
+                                "to leave a message",
+                                "to leave your message",
+                                "to record a message",
+                            ],
+                        )))
+            {
+                self.recording_invited = false;
+                self.last_tone = None;
+                self.change(Pickup::PhoneMenu, now);
+                return;
+            }
+            self.recording_invited |= prompt;
             if new_turn {
                 self.last_tone = None;
             }
             return;
         }
-        if direct_reply(&text) {
+        if direct_reply(&text)
+            || (self.stage == Pickup::PhoneMenu
+                && matches!(text.as_str(), "hello" | "yes hello" | "hello there"))
+        {
             self.disarm(now);
             return;
         }
-        if screening(&text) {
+        if hold(&text)
+            && (matches!(self.stage, Pickup::Screening | Pickup::Waiting) || personal_hold(&text))
+        {
+            self.disarm(now);
+            self.change(Pickup::Hold, now);
+            return;
+        }
+        if menu || hold(&text) || business_greeting(&text) {
+            self.screening_result = None;
+            self.possible_answer_at = None;
+            self.last_tone = None;
+            self.change(Pickup::PhoneMenu, now);
+            if menu {
+                return;
+            }
+        }
+        if screening(&text) && self.stage != Pickup::PhoneMenu {
             self.possible_answer_at = None;
             self.screening_result = None;
             self.last_tone = None;
@@ -436,7 +624,7 @@ impl Listener {
         }
         let declined = person_unavailable(&text);
         let invited = message_invitation(&text);
-        if declined && (self.stage.automated() || invited) {
+        if declined && (matches!(self.stage, Pickup::Screening | Pickup::Waiting) || invited) {
             self.screening_result.get_or_insert(ScreeningResult {
                 started: now,
                 invited: false,
@@ -446,7 +634,8 @@ impl Listener {
             result.invited |= invited;
             result.invited && after_signal(&text)
         });
-        if screened_mailbox || mailbox(&text) {
+        if screened_mailbox || prompt || mailbox_announcement(&text) {
+            self.recording_invited = screened_mailbox || prompt;
             self.screening_result = None;
             self.possible_answer_at = None;
             self.last_tone = self.last_tone.filter(|&t| t >= self.turn_start);
@@ -487,6 +676,23 @@ impl Listener {
         true
     }
 
+    // Manual confirmation substitutes only for the missing beep. The
+    // recording prompt, approved text, quiet line and all other gates remain.
+    fn manual_ready(&self, now: u64) -> bool {
+        self.stage == Pickup::WaitingTone
+            && !self.person
+            && self.recording_invited
+            && !self.mailbox_unavailable
+            && self.sent_at.is_none()
+            && self.script.is_some()
+            && self
+                .last_tone
+                .is_none_or(|tone| now.saturating_sub(tone) > 2500)
+            && now.saturating_sub(self.last_activity) >= 650
+            && now.saturating_sub(self.since) < 60_000
+            && now.saturating_sub(self.last_activity) < 20_000
+    }
+
     // The detector has already heard the tail of the beep. When it ends
     // in a separate quiet packet, send on that same WebSocket turn, before
     // spontaneous model speech can take the floor. For mixed packets and
@@ -505,10 +711,15 @@ impl Listener {
         if self.stage == Pickup::Unknown
             && self.last_word.is_some()
             && pause >= 1600
-            && (self.last_output.is_some() || pause >= 5000)
+            && (self.last_output.is_some()
+                || (pause >= 5000
+                    && matches!(
+                        words(&self.remote).as_str(),
+                        "hello" | "hi" | "hello there" | "yes hello"
+                    )))
         {
-            // Once we show a conversation, later mentions of voicemail
-            // or an imitation of a screening prompt cannot start a timer.
+            // Silence after a one-way announcement isn't a conversation.
+            // A real exchange or a direct pickup permanently disarms the script.
             self.disarm(now);
         }
         if self.stage == Pickup::Screening && quiet >= 10_000 {
@@ -566,12 +777,13 @@ impl Listener {
         }
         // A control may have waited behind a sideband write. Recheck the
         // evidence at dispatch so new speech or a stale tone cancels it.
-        if self
-            .last_tone
-            .is_none_or(|tone| now.saturating_sub(tone) > 2500)
-            || self.last_activity > self.since
-            || self.mailbox_unavailable
-        {
+        let stale = if self.manual {
+            now.saturating_sub(self.since) > 1000
+        } else {
+            self.last_tone
+                .is_none_or(|tone| now.saturating_sub(tone) > 2500)
+        };
+        if stale || self.last_activity > self.since || self.mailbox_unavailable {
             self.disarm(now);
             return None;
         }
@@ -586,11 +798,85 @@ impl Listener {
 }
 
 impl Call {
+    pub fn can_send_voicemail(&self) -> bool {
+        let row = &self.view.row;
+        row.phase == Phase::Connected && !row.transfer && self.listener.manual_ready(row.elapsed)
+    }
+
+    pub fn request_voicemail(&mut self) -> crate::domain::Result<()> {
+        if !self.can_send_voicemail() {
+            return Err("The mailbox is not ready or the message was already requested.".into());
+        }
+        // The engine lock serializes the operator click, automatic tone
+        // detection and queue consumer. Only the native script can be used.
+        self.controls
+            .try_send(Control::Voicemail)
+            .map_err(|_| "Voicemail control unavailable.")?;
+        self.listener.manual = true;
+        self.listener
+            .change(Pickup::SendingMessage, self.view.row.elapsed);
+        self.view.row.pickup = self.listener.stage;
+        Ok(())
+    }
+
+    pub fn finish_voicemail(&mut self, reviewed: Option<&str>) {
+        let row = &mut self.view.row;
+        if !row.live || (!row.pickup.mailbox() && self.listener.sent_at.is_none()) {
+            return;
+        }
+        row.voicemail_status = Some(match reviewed {
+            None => VoicemailStatus::Disabled,
+            Some(_) if self.listener.sent_at.is_none() => VoicemailStatus::NotSent,
+            Some(_) if !self.listener.output_audio || row.voicemail_line.is_none() => {
+                VoicemailStatus::Unverified
+            }
+            Some(script) => {
+                let spoken = self
+                    .view
+                    .lines
+                    .iter()
+                    .skip(row.voicemail_line.unwrap())
+                    .take_while(|line| line.role != "Remote")
+                    .filter(|line| line.role == "Assistant")
+                    .map(|line| line.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let observed = words(&spoken);
+                let expected = words(script);
+                // Tolerate punctuation, ASR spelling and spoken digits.
+                // Filler or just the introduction is never a complete attempt.
+                let mut heard = observed.split_whitespace();
+                let mut matched = 0;
+                let mut ending_matched = false;
+                for word in expected.split_whitespace() {
+                    let mut probe = heard.clone();
+                    ending_matched = probe.any(|w| w == word);
+                    if ending_matched {
+                        heard = probe;
+                        matched += 1;
+                    }
+                }
+                if !ending_matched
+                    || matched * 5 < expected.split_whitespace().count() * 4
+                    || self.listener.playout_until > row.elapsed.saturating_add(500)
+                {
+                    VoicemailStatus::Incomplete
+                } else {
+                    VoicemailStatus::Attempted
+                }
+            }
+        });
+    }
+
     pub fn person_answered(&mut self) -> crate::domain::Result<()> {
         if self.view.row.phase != Phase::Connected
             || !matches!(
                 self.listener.stage,
-                Pickup::Waiting | Pickup::Screening | Pickup::Voicemail | Pickup::WaitingTone
+                Pickup::Waiting
+                    | Pickup::Screening
+                    | Pickup::Voicemail
+                    | Pickup::WaitingTone
+                    | Pickup::PhoneMenu
             )
         {
             return Err("The pickup state changed. Check the transcript.".into());

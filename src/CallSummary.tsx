@@ -62,7 +62,7 @@ import {
   type Line,
 } from "./model";
 import { Dialog, Pairs } from "./Common";
-import { isMailbox, isScreening } from "./voicemail";
+import { isAutomated, isMailbox, voicemailReport } from "./voicemail";
 import {
   scenarios,
   scenarioFor,
@@ -556,6 +556,7 @@ export function Summary({
   const scenario = scenarioFor(row, lines);
   const local = useMemo(() => localRecap(row, lines), [row, lines]);
   const data = state.state === "ready" ? state.data : local;
+  const report = voicemailReport(row, lines);
   const line = row.voicemailLine;
   const spokenMessage: Highlight | undefined =
     line !== undefined &&
@@ -590,8 +591,8 @@ export function Summary({
       ? "No pickup"
       : time(Math.max(0, row.elapsed - row.connected));
   const status = row.reason || title(row.phase);
-  const mailbox = isMailbox(row.pickup);
-  const automated = mailbox || isScreening(row.pickup);
+  const mailbox = isMailbox(row.pickup) || !!report;
+  const automated = mailbox || isAutomated(row.pickup);
   const mailboxHint =
     row.pickup !== "leavingMessage" && row.pickup !== "sendingMessage"
       ? "Switchboard didn’t request voicemail playback."
@@ -798,11 +799,26 @@ export function Summary({
             </p>
           </div>
           {automated ? (
-            <Card className="mail-preview" size="compact">
+            <Card
+              className="mail-preview"
+              size="compact"
+              data-mail-warning={report?.warning || undefined}
+            >
               <div className="flex justify-between items-center">
                 <h4>
-                  {mailbox ? <Voicemail /> : <Phone />}
-                  {mailbox ? "Voicemail" : "Call screening"}
+                  {report?.warning ? (
+                    <CircleAlert />
+                  ) : mailbox ? (
+                    <Voicemail />
+                  ) : (
+                    <Phone />
+                  )}
+                  {report?.title ??
+                    (mailbox
+                      ? "Voicemail"
+                      : row.pickup === "phoneMenu"
+                        ? "Automated greeting"
+                        : "Call screening")}
                 </h4>
                 {spokenMessage && (
                   <Stamp
@@ -813,6 +829,7 @@ export function Summary({
                   />
                 )}
               </div>
+              {report && <p role="status">{report.detail}</p>}
               {spokenMessage && (
                 <p className="mail-quote">“{spokenMessage.value}”</p>
               )}
@@ -823,11 +840,15 @@ export function Summary({
               >
                 {status}
               </p>
-              {row.live && mailbox && mailboxHint && (
+              {row.live && mailbox && !report && mailboxHint && (
                 <small>{mailboxHint}</small>
               )}
               {row.live && !mailbox && (
-                <small>No person was detected after screening.</small>
+                <small>
+                  {row.pickup === "phoneMenu"
+                    ? "No person or mailbox was detected."
+                    : "No person was detected after screening."}
+                </small>
               )}
             </Card>
           ) : (
@@ -853,7 +874,7 @@ export function Summary({
               {state.message}
             </p>
           )}
-          {state.state === "ready" && (
+          {!automated && state.state === "ready" && (
             <div className="ai-recap">
               <h4>AI recap</h4>
               <p>{state.data.summary}</p>

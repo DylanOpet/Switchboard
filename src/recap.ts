@@ -1,5 +1,5 @@
 import examples from "./scenarios.json";
-import { isMailbox, isScreening } from "./voicemail";
+import { hasReviewMenu, isAutomated } from "./voicemail";
 import { type Line, type Row, type Rehearsal } from "./model";
 
 export type Scenario = keyof typeof examples;
@@ -75,7 +75,7 @@ const instruction =
 const limited = (s: string, n: number) =>
   s.length <= n ? s : s.slice(0, n).trimEnd() + "…";
 export function localRecap(row: Source, lines: Line[]): Recap {
-  if (isScreening(row.pickup) || isMailbox(row.pickup))
+  if (isAutomated(row.pickup) || hasReviewMenu(lines))
     return { name: "", summary: "", highlights: [] };
   if (!row.live) {
     const scripted = simulated(row, lines);

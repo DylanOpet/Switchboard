@@ -475,6 +475,12 @@ textarea:disabled {
   width: 17px;
   height: 17px;
 }
+.mail-preview[data-mail-warning] {
+  box-shadow: inset 0 0 0 1px #ffd08552;
+}
+.mail-preview[data-mail-warning] h4 {
+  color: var(--caution);
+}
 .mail-preview small,
 .voicemail-editor .field-name small:not(.warning) {
   color: var(--muted);
@@ -1117,6 +1123,17 @@ button.stop-recording {
 .pickup-status button {
   color: var(--accent);
   background: var(--tint);
+}
+.pickup-status .send-voicemail:enabled {
+  color: white;
+  background: var(--action);
+}
+.pickup-status .send-voicemail:enabled:hover {
+  background: var(--action-hover);
+}
+.send-voicemail svg {
+  width: 16px;
+  height: 16px;
 }
 @container (max-width: 642px) {
   .guidance-mode > span {

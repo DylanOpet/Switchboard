@@ -177,10 +177,12 @@ export type Pickup =
   | "waiting"
   | "conversation"
   | "hold"
+  | "phoneMenu"
   | "voicemail"
   | "waitingTone"
   | "sendingMessage"
-  | "leavingMessage";
+  | "leavingMessage"
+  | "mailboxMenu";
 export type Row = {
   id: string;
   live: boolean;
@@ -190,6 +192,8 @@ export type Row = {
   phase: Phase;
   pickup?: Pickup;
   voicemailLine?: number;
+  voicemailStatus?:
+    "disabled" | "notSent" | "unverified" | "incomplete" | "attempted";
   elapsed: number;
   connected: number | null;
   estimate: number;
@@ -206,6 +210,7 @@ export type Row = {
 };
 export type Call = Row & {
   screeningRemaining?: number | null;
+  canSendVoicemail?: boolean;
   lines: Line[];
   levels: number[][];
   notice: string;

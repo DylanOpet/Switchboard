@@ -11,6 +11,10 @@ pub(super) struct Tone {
 }
 
 impl Tone {
+    pub(super) fn low_frequency(&self) -> bool {
+        self.frequency < 650.
+    }
+
     pub(super) fn sample(&mut self, sample: i16) -> bool {
         self.samples.push(sample as f32);
         if self.samples.len() != FRAME {
@@ -38,7 +42,10 @@ impl Tone {
             // Require the end of the tone. Ignore clicks, long signals and
             // short dropouts in a continuous tone.
             if self.quiet >= 4 {
-                let accepted = (6..=75).contains(&self.frames);
+                // Some business mailboxes use a short, pure 440 Hz beep.
+                // Don't admit a sustained dial tone, busy tone or ringback.
+                let max_frames = if self.low_frequency() { 18 } else { 75 };
+                let accepted = (6..=max_frames).contains(&self.frames);
                 self.frames = 0;
                 self.quiet = 0;
                 return accepted;
@@ -71,7 +78,7 @@ fn single_tone(x: &[f32], energy: f32) -> Option<f32> {
         return None;
     }
     let hz = 24000. * (count - 1) as f32 / (last - first);
-    if !(650.0..=1850.0).contains(&hz) {
+    if !(650.0..=1850.0).contains(&hz) && !(435.0..=445.0).contains(&hz) {
         return None;
     }
     let coeff = 2. * (std::f32::consts::TAU * hz / 24000.).cos();

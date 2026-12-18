@@ -1,10 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { defaultProfile, initial } from "./model";
-import { splitObjective, suggestedBody, voicemailPreview } from "./voicemail";
+import {
+  splitObjective,
+  suggestedBody,
+  voicemailPreview,
+  voicemailReport,
+} from "./voicemail";
 import { localRecap } from "./recap";
 
 const identity = defaultProfile.identity;
 describe("Public voicemail", () => {
+  it("does not turn mailbox menus into tasks or claim a message was delivered", () => {
+    const row = { live: true, destination: "+14155550142" };
+    const lines = [
+      {
+        role: "Remote" as const,
+        ms: 0,
+        text: "At the tone, please record your message.",
+      },
+      { role: "Assistant" as const, ms: 1400, text: "Mm-hmm." },
+      {
+        role: "Remote" as const,
+        ms: 2400,
+        text: "To review, re-record or add to your message, press one.",
+      },
+      {
+        role: "Remote" as const,
+        ms: 9100,
+        text: "Your message has been sent.",
+      },
+    ];
+    expect(localRecap(row, lines).highlights).toEqual([]);
+    expect(voicemailReport(row, lines)?.warning).toBe(true);
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "notSent" }, [])?.title,
+    ).toBe("Voicemail not sent");
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "incomplete" }, [])?.warning,
+    ).toBe(true);
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "attempted" }, [])?.detail,
+    ).toContain("unconfirmed");
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "disabled" }, [])?.warning,
+    ).toBe(false);
+    expect(voicemailReport(row, [])).toBeUndefined();
+  });
   it("separates exactly two paragraphs and keeps wrapped lines together", () => {
     expect(
       splitObjective(

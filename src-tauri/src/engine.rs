@@ -186,6 +186,7 @@ pub fn launch(state: Shared, mut worker: Worker) {
         let mut g = lock(&state);
         let c = g.call();
         c.tick(clock.elapsed().as_millis() as u64);
+        c.finish_voicemail(worker.review.voicemail_preview.as_deref());
         let row = &mut c.view.row;
         row.phase = phase;
         c.view.capturing = false;

@@ -337,10 +337,14 @@ fn no_screening_timeout_for_a_person_silence_or_hold() {
         c.tick(12_000);
         c.line("Remote", answer, 12000, 12000, true);
         c.tick(14_000);
-        assert!(
-            matches!(c.view.row.pickup, Pickup::Conversation | Pickup::Hold),
-            "{answer}"
-        );
+        if answer == "For English press 1." {
+            assert_eq!(c.view.row.pickup, Pickup::PhoneMenu);
+        } else {
+            assert!(
+                matches!(c.view.row.pickup, Pickup::Conversation | Pickup::Hold),
+                "{answer}"
+            );
+        }
         assert!(c.view.screening_remaining.is_none());
         c.tick(18_000);
         c.line("Remote", SCREENER, 18000, 18000, false);
@@ -431,6 +435,12 @@ fn tone(hz: f32, other: f32, ms: usize) -> Vec<u8> {
 fn real_pcm_tone_end_required_no_false_dtmf_ringback_or_clicks() {
     for (hz, second, ms, ok) in [
         (440., 480., 500, false),
+        (440., 480., 160, false),
+        (440., 0., 150, true),
+        (440., 0., 70, false),
+        (440., 0., 500, false),
+        (425., 0., 150, false),
+        (460., 0., 150, false),
         (697., 1209., 200, false),
         (900., 0., 35, false),
         (880., 0., 1600, false),
@@ -559,4 +569,248 @@ fn mailbox_queue_cannot_redial_or_replace_an_approved_script() {
     assert!(!serde_json::to_string(&c.view.row)
         .unwrap()
         .contains(message.as_str()));
+}
+
+#[test]
+fn announcements_do_not_authorize_speech_or_block_the_later_mailbox() {
+    for greeting in [
+        "We appreciate your patience and look forward to working with you.",
+        "Please hold for the next available representative.",
+        "Thank you for calling. To leave a message press one.",
+        "Press 1 to leave a message after the beep.",
+        "Your call is important to us.",
+        "Our office is closed today.",
+        "Here is a brief update from our team.",
+    ] {
+        let mut s = Listener::new(Some(MESSAGE));
+        s.speech("Remote", greeting, 1000, false);
+        s.tick(7000, 90);
+        s.audio(10_000, 1, true, &tone(440., 0., 160));
+        s.audio(10_100, 1, false, &[0; 4800]);
+        assert_eq!(s.tick(10_500, 90), Action::Wait, "{greeting}");
+        assert!(!s.manual_ready(11_500));
+        assert_eq!(s.tick(120_000, 90), Action::Wait);
+        s.speech(
+            "Remote",
+            "At the tone, please record your message.",
+            121_000,
+            false,
+        );
+        s.speech(
+            "Remote",
+            "When finished recording, hang up or press pound for further options.",
+            123_000,
+            false,
+        );
+        s.tick(124_000, 90);
+        assert_eq!(s.stage, Pickup::WaitingTone, "{greeting}");
+        s.audio(125_000, 1, true, &tone(440., 0., 150));
+        s.audio(125_100, 1, false, &[0; 4800]);
+        assert!(s.on_tone_end(125_100));
+        assert_eq!(s.take_script(125_100).unwrap().as_str(), MESSAGE);
+    }
+}
+
+#[test]
+fn low_beep_and_operator_button_require_a_recording_invitation() {
+    let mut s = Listener::new(Some(MESSAGE));
+    s.speech(
+        "Remote",
+        "Your call has been forwarded to voicemail.",
+        0,
+        false,
+    );
+    s.tick(750, 90);
+    assert!(!s.manual_ready(900));
+    s.audio(1100, 1, true, &tone(440., 0., 150));
+    s.audio(1200, 1, false, &[0; 4800]);
+    assert!(!s.on_tone_end(1200));
+    assert_eq!(s.tick(1600, 90), Action::Wait);
+    s.speech(
+        "Remote",
+        "Your call is important. Please hold.",
+        3000,
+        false,
+    );
+    assert_eq!(s.stage, Pickup::PhoneMenu);
+    s.speech("Remote", "For a representative press one.", 30_000, true);
+    s.speech("Remote", " At the tone, please record", 30_900, true);
+    s.speech("Remote", " your message.", 31_500, true);
+    s.tick(32_500, 90);
+    assert!(s.manual_ready(32_500));
+    s.audio(32_800, 1, true, &tone(440., 0., 150));
+    s.audio(32_900, 1, false, &[0; 4800]);
+    assert!(s.on_tone_end(32_900));
+}
+
+#[test]
+fn real_person_after_menu_prevents_reactivation() {
+    for hello in [
+        "Hello?",
+        "Reception, how can I help?",
+        "Can you hear me?",
+        "This is Alex speaking.",
+    ] {
+        let mut s = Listener::new(Some(MESSAGE));
+        s.speech("Remote", "Thank you for calling. Please hold.", 1000, false);
+        s.speech("Remote", hello, 30_000, false);
+        s.speech("Remote", MAILBOX, 32_000, false);
+        s.simulated_beep(33_000);
+        assert_eq!(s.tick(34_000, 90), Action::Wait);
+        assert!(s.script.is_none());
+        assert!(!s.manual_ready(34_000));
+    }
+}
+
+fn waiting_for_tone() -> (Call, tokio::sync::mpsc::Receiver<Control>) {
+    let (tx, rx) = tokio::sync::mpsc::channel(4);
+    let mut c = Call::new(&review(true), tokio::sync::watch::channel(false).0, tx);
+    c.answer();
+    assert!(c.request_voicemail().is_err());
+    c.line("Remote", MAILBOX, 0, 0, false);
+    c.tick(550);
+    assert!(!c.snapshot().can_send_voicemail);
+    c.tick(1200);
+    assert!(c.snapshot().can_send_voicemail);
+    (c, rx)
+}
+
+#[test]
+fn operator_and_beep_share_a_single_dispatch() {
+    for manual_first in [true, false] {
+        let (mut c, mut rx) = waiting_for_tone();
+        if manual_first {
+            c.request_voicemail().unwrap();
+        }
+        c.listener.simulated_beep(1300);
+        c.tick(1500);
+        assert!(c.request_voicemail().is_err());
+        assert!(!c.snapshot().can_send_voicemail);
+        assert!(matches!(rx.try_recv(), Ok(Control::Voicemail)));
+        assert!(rx.try_recv().is_err());
+        let approved = c.listener.take_script(1500).unwrap();
+        assert_eq!(approved.as_str(), review(true).voicemail_preview.unwrap());
+        assert!(c.listener.take_script(1501).is_none());
+        assert!(c.request_voicemail().is_err());
+    }
+}
+
+#[test]
+fn manual_dispatch_expires_and_rechecks_the_line() {
+    for reason in [
+        "person",
+        "remote audio",
+        "assistant audio",
+        "late",
+        "menu",
+        "closed",
+    ] {
+        let (mut c, mut rx) = waiting_for_tone();
+        c.request_voicemail().unwrap();
+        assert!(matches!(rx.try_recv(), Ok(Control::Voicemail)));
+        match reason {
+            "person" => c.line("Remote", "Hello?", 1200, 1200, false),
+            "remote audio" => c.listener.audio(1200, 1, true, &[]),
+            "assistant audio" => c.listener.audio(1200, 0, true, &[]),
+            "late" => c.tick(2500),
+            "menu" => c.line(
+                "Remote",
+                "To mark your message urgent press two.",
+                1200,
+                1200,
+                false,
+            ),
+            _ => c.line("Remote", "Mailbox is full.", 1200, 1200, false),
+        }
+        assert!(
+            c.listener.take_script(c.view.row.elapsed).is_none(),
+            "{reason}"
+        );
+    }
+    let (mut c, _rx) = waiting_for_tone();
+    c.person_answered().unwrap();
+    assert!(c.request_voicemail().is_err());
+    let mut c = screened();
+    assert!(c.request_voicemail().is_err());
+    let (mut c, _rx) = waiting_for_tone();
+    c.listener = Listener::new(None);
+    c.line("Remote", MAILBOX, 2000, 2000, false);
+    c.tick(3000);
+    assert!(c.request_voicemail().is_err());
+}
+
+#[test]
+fn post_recording_menu_ends_call_without_keypress_or_delivery_claim() {
+    for prompt in [
+        "To review, re-record, or add to your message, press one.",
+        "To mark your message urgent, press two.",
+        "To send your message as is, press pound.",
+        "Your message has been sent. To send a message to another subscriber",
+    ] {
+        let (mut c, mut rx) = waiting_for_tone();
+        c.line("Assistant", "Mm-hmm.", 1800, 2000, false);
+        c.tick(7000);
+        for word in prompt.split_inclusive(' ') {
+            c.line("Remote", word, 7100, 7200, true);
+        }
+        assert_eq!(c.view.row.pickup, Pickup::MailboxMenu);
+        assert_eq!(c.view.row.phase, Phase::Ending);
+        assert!(*c.stop.borrow());
+        assert!(rx.try_recv().is_err());
+        assert!(c.request_voicemail().is_err());
+        c.finish_voicemail(Some(MESSAGE));
+        assert_eq!(c.view.row.voicemail_status, Some(VoicemailStatus::NotSent));
+        assert!(c.view.row.voicemail_line.is_none());
+    }
+}
+
+#[test]
+fn a_transcribed_prefix_is_incomplete_even_when_most_words_match() {
+    let (mut c, _rx) = waiting_for_tone();
+    c.request_voicemail().unwrap();
+    assert!(c.listener.take_script(1200).is_some());
+    c.listener.audio(1300, 0, true, &[1; 960]);
+    c.line(
+        "Assistant",
+        "Please call me back at the office when you have",
+        1400,
+        1900,
+        true,
+    );
+    c.tick(2500);
+    c.finish_voicemail(Some(
+        "Please call me back at the office when you have time.",
+    ));
+    assert_eq!(
+        c.view.row.voicemail_status,
+        Some(VoicemailStatus::Incomplete)
+    );
+}
+
+#[test]
+fn status_uses_only_speech_after_dispatch_and_never_saves_the_script() {
+    for (speech, audio, expected) in [
+        ("", false, VoicemailStatus::Unverified),
+        ("Mm-hmm.", true, VoicemailStatus::Incomplete),
+        ("Hi, this is Avery", true, VoicemailStatus::Incomplete),
+        (MESSAGE, true, VoicemailStatus::Attempted),
+        (MESSAGE, false, VoicemailStatus::Unverified),
+    ] {
+        let (mut c, _rx) = waiting_for_tone();
+        c.request_voicemail().unwrap();
+        assert!(c.listener.take_script(1200).is_some());
+        if audio {
+            c.listener.audio(1300, 0, true, &[1; 960]);
+        }
+        if !speech.is_empty() {
+            c.line("Assistant", speech, 1500, 1800, true);
+        }
+        c.tick(2500);
+        c.line("Remote", "Your message has been sent.", 2600, 2800, false);
+        c.finish_voicemail(Some(MESSAGE));
+        assert_eq!(c.view.row.voicemail_status, Some(expected));
+        assert!(!serde_json::to_string(&c.view.row)
+            .unwrap()
+            .contains(MESSAGE));
+    }
 }

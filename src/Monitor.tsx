@@ -13,6 +13,7 @@ import {
   FileText,
   LockKeyhole,
   PhoneForwarded,
+  Voicemail,
   StickyNote,
   Zap,
 } from "lucide-react";
@@ -27,7 +28,13 @@ import {
   type Draft,
 } from "./model";
 import { Lines, TurnActivity } from "./Transcript";
-import { isScreening, isMailbox, pickupLabels } from "./voicemail";
+import {
+  isAutomated,
+  isScreening,
+  isMailbox,
+  pickupLabels,
+  voicemailReport,
+} from "./voicemail";
 import { PromptInput } from "@/components/agents/prompt-input";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
 import { Loader } from "@/components/motion/loader";
@@ -140,7 +147,7 @@ function Tools({
   const on = call?.phase === "connected";
   const handoff = call?.handoff;
   const stage = handoff?.stage ?? "ready";
-  const automated = isScreening(call?.pickup) || isMailbox(call?.pickup);
+  const automated = isAutomated(call?.pickup);
   const canTransfer =
     !automated &&
     !call?.transfer &&
@@ -456,12 +463,7 @@ const Waiting = memo(function Waiting({
 // assistant is thinking or that a transfer succeeded without an event.
 function waitingFor(call: Call) {
   if (call.phase !== "connected" || call.transfer || !call.lines.length) return;
-  if (
-    isScreening(call.pickup) ||
-    isMailbox(call.pickup) ||
-    call.pickup === "hold"
-  )
-    return;
+  if (isAutomated(call.pickup) || call.pickup === "hold") return;
   if (call.handoff?.stage === "checking") return "Checking their reply…";
   if (call.handoff?.stage === "sending") return "Requesting transfer…";
   if (call.handoff?.stage === "submitted" || call.handoff?.stage === "unknown")
@@ -514,6 +516,7 @@ export function Monitor({
   const on = call?.phase === "connected",
     done = call && !busy(call);
   const phase = call?.phase ?? "ready";
+  const report = done ? voicemailReport(call, call.lines) : undefined;
   const label =
     call?.destination ||
     (draft.live && /\p{L}/u.test(draft.destination) ? "" : draft.destination);
@@ -569,8 +572,13 @@ export function Monitor({
       ) : (
         <Tools call={call} send={send} settings={allowlist} />
       )}
-      {on && (isScreening(call.pickup) || isMailbox(call.pickup)) && (
-        <PickupStatus call={call} timeout={screeningSeconds} send={send} />
+      {on && isAutomated(call.pickup) && (
+        <PickupStatus
+          key={`pickup-${call.id}`}
+          call={call}
+          timeout={screeningSeconds}
+          send={send}
+        />
       )}
       {(done && !call.live && call.reason === "Simulation complete"
         ? /recording|database/i.test(call.notice)
@@ -591,11 +599,17 @@ export function Monitor({
               <Square fill="currentColor" /> Stop recording
             </Button>
           )}
-          {done
-            ? call.reason +
-              " " +
-              (/recording|database/i.test(call.notice) ? call.notice : "")
-            : call?.notice}
+          {done ? (
+            <>
+              {report?.warning && (
+                <strong className="warning">{report.title} · </strong>
+              )}
+              {call.reason}{" "}
+              {/recording|database/i.test(call.notice) ? call.notice : ""}
+            </>
+          ) : (
+            call?.notice
+          )}
         </div>
       )}
       <div className="transcript-head flex justify-between items-center">
@@ -633,27 +647,37 @@ function PickupStatus({
   send: Send;
 }) {
   const left = call.screeningRemaining;
+  const [requested, setRequested] = useState(false);
+  const requesting = useRef(false);
   const screening = isScreening(call.pickup);
   const pending =
-    call.pickup === "sendingMessage" || call.pickup === "leavingMessage";
+    call.pickup === "sendingMessage" ||
+    call.pickup === "leavingMessage" ||
+    call.pickup === "mailboxMenu";
   const warning = left != null && left <= Math.min(30, Math.floor(timeout / 3));
   const quiet = left != null && timeout - left >= 30;
   const status =
-    call.pickup === "sendingMessage"
-      ? "Requesting the approved message"
-      : call.pickup === "leavingMessage"
-        ? "Assistant speech detected"
-        : call.pickup === "voicemail"
-          ? "Checking the mailbox greeting"
-          : !screening
-            ? "Listening for a voicemail tone"
-            : warning
-              ? "No answer · Ending in"
-              : quiet
-                ? "Still waiting · Ending in"
-                : left == null
-                  ? "Screening timer off · Regular limits apply"
-                  : "Connected · Listening for a person";
+    call.pickup === "phoneMenu"
+      ? "Listening for a person or a mailbox"
+      : call.pickup === "mailboxMenu"
+        ? "Recording window closed"
+        : call.pickup === "sendingMessage"
+          ? "Requesting the approved message"
+          : call.pickup === "leavingMessage"
+            ? "Assistant speech detected"
+            : call.pickup === "voicemail"
+              ? "Checking the mailbox greeting"
+              : !screening
+                ? call.canSendVoicemail
+                  ? "Send only if you heard the beep"
+                  : "Listening for a voicemail tone"
+                : warning
+                  ? "No answer · Ending in"
+                  : quiet
+                    ? "Still waiting · Ending in"
+                    : left == null
+                      ? "Screening timer off · Regular limits apply"
+                      : "Connected · Listening for a person";
   return (
     <div className="pickup-status" data-warning={warning || undefined}>
       <span>
@@ -664,6 +688,23 @@ function PickupStatus({
       </span>
       {screening && left != null && (
         <Button onClick={() => send("keepWaiting")}>Keep waiting</Button>
+      )}
+      {call.pickup === "waitingTone" && (
+        <Button
+          className="send-voicemail"
+          disabled={requested || !call.canSendVoicemail}
+          onClick={async () => {
+            if (requesting.current || !call.canSendVoicemail) return;
+            requesting.current = true;
+            setRequested(true);
+            if (!(await send("sendVoicemail"))) {
+              requesting.current = false;
+              setRequested(false);
+            }
+          }}
+        >
+          <Voicemail aria-hidden="true" /> Send prepared voicemail now
+        </Button>
       )}
       {!pending && (
         <Button onClick={() => send("personAnswered")}>Person answered</Button>

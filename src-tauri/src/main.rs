@@ -218,6 +218,9 @@ fn control(state: State<Shared>, id: String, kind: String, value: String) -> Res
     if kind == "personAnswered" && value.is_empty() {
         return c.person_answered();
     }
+    if kind == "sendVoicemail" && value.is_empty() {
+        return c.request_voicemail();
+    }
     if c.listener.stage.automated()
         && matches!(
             kind.as_str(),

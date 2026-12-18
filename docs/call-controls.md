@@ -38,7 +38,11 @@ Write just the words to say after the greeting. Switchboard adds the introductio
 
 The preview includes the public greeting, the recording notice if selected, and an optional **Callback number**. To include a number, choose a different allowed phone from the list. This authorizes reading that number in the message. It grants no transfer permission. Switchboard never fills this field from your private profile. Changing the destination clears the callback selection.
 
-Check the complete wording in **Review live call** before authorizing. The preview stays on the device until the app recognizes both a mailbox prompt and a likely end-of-greeting tone. The objective, greeting and any separately approved details still go to OpenAI at dialing. The app then requests the reviewed message once, without an automatic retry. Detection, exact wording and delivery can all vary. A transcript shows speech observed by the app. It cannot prove the mailbox saved it.
+Check the complete wording in **Review live call** before authorizing. The objective, greeting and any separately approved details go to OpenAI at dialing. Switchboard holds the prepared message locally until it recognizes a mailbox prompt and either detects the end of a likely recording tone or receives your manual confirmation.
+
+Switchboard listens through business announcements, menu options and hold music. It checks for a short, pure 440 Hz beep as well as higher tones. If you know the recording tone has finished and **Waiting for tone** is still showing, select **Send prepared voicemail now** during a quiet gap. The button sends only the reviewed wording. It cannot start a call, repeat a message, or bypass **Hang up without a message**. If a person takes over, select **Person answered**.
+
+Switchboard requests a hang-up when it recognizes the mailbox review or send menu. It never presses a key automatically or retries the message. Some systems require a separate confirmation. A call summary flags a missing, unverified or possibly incomplete message. Even a full transcript and outgoing speech cannot confirm what the mailbox saved. Check important requests directly with the recipient.
 
 To try it offline, open **Settings → Simulate call**, edit **Voicemail**, and select **Review simulation → Rehearsal → Voicemail · After screening**. The final timestamp in the summary takes you to the simulated message.
 

@@ -197,17 +197,20 @@ export async function testVoicemail(browser, origin, bridge) {
     assert.equal(await log.getByText(message, { exact: true }).count(), 0);
     await advance(13500);
     await phase("Voicemail greeting");
+    assert.equal(await button("Send prepared voicemail now").count(), 0);
     await log
       .getByText(/leave an additional message, please reply after the tone/)
       .waitFor();
     await advance(14900);
     await phase("Waiting for tone");
+    assert.ok(await button("Send prepared voicemail now").isEnabled());
     await shot("tone");
     assert.equal(await log.getByText(message, { exact: true }).count(), 0);
     assert.ok(await button("Keypad").isDisabled());
     assert.ok(await page.getByLabel("Assistant context").isDisabled());
     await advance(18400);
     await phase("Leaving message");
+    assert.equal(await button("Send prepared voicemail now").count(), 0);
     assert.equal(await log.getByText(message, { exact: true }).count(), 1);
     await advance(23000);
     await dialog.getByText("Simulated voicemail complete").waitFor();
@@ -222,6 +225,20 @@ export async function testVoicemail(browser, origin, bridge) {
     assert.equal(await dialog.getByText(/Possible follow-up/).count(), 0);
     await reset();
     await page.setViewportSize({ width: 920, height: 650 });
+    await rehearse("voicemail");
+    await advance(14900);
+    await phase("Waiting for tone");
+    const manual = button("Send prepared voicemail now");
+    await shot("manual");
+    await audit();
+    await manual.click();
+    await phase("Leaving message");
+    await advance(18000);
+    assert.equal(await log.locator(".from-Assistant").count(), 2);
+    assert.equal(await manual.count(), 0);
+    await advance(22200);
+    await dialog.getByText("Simulated voicemail complete").waitFor();
+    await reset();
     await rehearse("screeningTimeout");
     await advance(37500);
     await page.getByText("Still waiting · Ending in").waitFor();
@@ -305,6 +322,53 @@ export async function testVoicemail(browser, origin, bridge) {
     await rehearse("screeningTimeout");
     await advance(67500);
     await dialog.getByText("No answer after screening").waitFor();
+    if (bridge) {
+      // History must warn even when the operator didn't save a transcript.
+      // Only fake a historical row, never authorize a live draft.
+      await button("Done").click();
+      await page.evaluate(() => {
+        const ipc = window.__TAURI_INTERNALS__;
+        const invoke = ipc.invoke;
+        ipc.invoke = async (name, args) => {
+          if (name !== "history") return invoke(name, args);
+          return [
+            {
+              id: "missed-mailbox",
+              live: true,
+              started: Date.now() - 75000,
+              phase: "ended",
+              destination: "+14155550134",
+              voice: "marin",
+              elapsed: 74000,
+              connected: 2000,
+              estimate: 0.06,
+              usage: null,
+              finalized: false,
+              reason: "Voicemail review menu reached",
+              session: null,
+              recording: false,
+              saved: false,
+              transfer: false,
+              remoteTurns: 4,
+              assistantTurns: 1,
+              pickup: "mailboxMenu",
+              voicemailStatus: "notSent",
+            },
+          ];
+        };
+      });
+      await button("History").click();
+      await page.getByRole("button", { name: /^Open summary for/ }).click();
+      const warning = dialog.locator("[data-mail-warning]");
+      await warning.getByText("Voicemail not sent", { exact: true }).waitFor();
+      assert.match(
+        await warning.getByRole("status").innerText(),
+        /never requested/,
+      );
+      assert.equal(await dialog.getByText(/Next steps?/).count(), 0);
+      await shot("missed");
+      await audit();
+    }
     assert.deepEqual(errors, []);
     console.log(
       "Voicemail preview, simulated mailbox, unbroken quiet context, timeout, override, hold, limits and accessibility passed.",

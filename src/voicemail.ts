@@ -5,6 +5,8 @@ import {
   type Draft,
   type Identity,
   type Pickup,
+  type Row,
+  type Line,
 } from "./model";
 
 export const messageLimit = 1200;
@@ -61,14 +63,80 @@ export const pickupLabels: Record<Pickup, string> = {
   waiting: "Waiting for recipient",
   conversation: "In conversation",
   hold: "On hold",
+  phoneMenu: "Automated greeting",
   voicemail: "Voicemail greeting",
   waitingTone: "Waiting for tone",
   sendingMessage: "Preparing message",
   leavingMessage: "Leaving message",
+  mailboxMenu: "Voicemail menu",
 };
 export const isScreening = (p?: Pickup) => p === "screening" || p === "waiting";
 export const isMailbox = (p?: Pickup) =>
   p === "voicemail" ||
   p === "waitingTone" ||
   p === "sendingMessage" ||
-  p === "leavingMessage";
+  p === "leavingMessage" ||
+  p === "mailboxMenu";
+
+export const isAutomated = (p?: Pickup) =>
+  isMailbox(p) || isScreening(p) || p === "phoneMenu";
+
+// Old histories didn't distinguish review-menu dialogue from a human.
+// Only infer an unverified outcome from a clear recording prompt + IVR.
+export function hasReviewMenu(lines: Line[]) {
+  const remote = lines
+    .filter((l) => l.role === "Remote")
+    .map((l) => l.text)
+    .join(" ");
+  return (
+    /(?:record|leave) (?:a|your) message/i.test(remote) &&
+    /to review,? re-?record|mark your message (?:private|urgent)|send your message as is|your message has been sent/i.test(
+      remote,
+    )
+  );
+}
+
+export function voicemailReport(
+  row: Pick<Row, "live" | "voicemailStatus" | "pickup">,
+  lines: Line[],
+) {
+  if (!row.live) return;
+  const result =
+    row.voicemailStatus ?? (hasReviewMenu(lines) ? "unverified" : undefined);
+  switch (result) {
+    case "notSent":
+      return {
+        warning: true,
+        title: "Voicemail not sent",
+        detail:
+          "Switchboard never requested the prepared message. Contact the recipient directly.",
+      };
+    case "incomplete":
+      return {
+        warning: true,
+        title: "Voicemail may be incomplete",
+        detail:
+          "The audio or transcript suggests part of your message was missed. Check with the recipient.",
+      };
+    case "unverified":
+      return {
+        warning: true,
+        title: "Voicemail unverified",
+        detail:
+          "There’s no reliable evidence that the full message was spoken. Check with the recipient.",
+      };
+    case "attempted":
+      return {
+        warning: false,
+        title: "Voicemail attempted",
+        detail:
+          "The audio and transcript suggest the assistant spoke your message. Delivery is unconfirmed.",
+      };
+    case "disabled":
+      return {
+        warning: false,
+        title: "Voicemail off",
+        detail: "You chose to hang up without leaving a message.",
+      };
+  }
+}

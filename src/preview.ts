@@ -40,6 +40,7 @@ let details: PrivateDetails = {
 };
 let opening = "";
 let voicemail: string | null = null;
+let manualAt: number | null = null;
 let keepWaiting = false;
 let personAnswered = false;
 let screeningActivity = 5000;
@@ -54,6 +55,8 @@ function update() {
     c.elapsed < 650 ? "dialing" : c.elapsed < 2400 ? "ringing" : "connected";
   if (c.phase === "connected") c.connected = 2400;
   const t = c.elapsed - 2400;
+  const messageAt = manualAt ?? 15000;
+  c.canSendVoicemail = false;
   let script: [number, "Assistant" | "Remote", string][] = [
     [0, "Assistant", opening],
     [
@@ -126,10 +129,12 @@ function update() {
         c.pickup =
           t < 11600
             ? "voicemail"
-            : t < 15000 || !voicemail
+            : t < messageAt || !voicemail
               ? "waitingTone"
               : "leavingMessage";
-        if (voicemail) script.push([15000, "Assistant", voicemail]);
+        c.canSendVoicemail =
+          c.pickup === "waitingTone" && !!voicemail && t >= 11650;
+        if (voicemail) script.push([messageAt, "Assistant", voicemail]);
       }
     }
     const seconds = config.screeningSeconds ?? 90;
@@ -192,7 +197,7 @@ function update() {
       ms <= t &&
       !c.lines.some((l) => l.ms === ms && l.role === role && l.text === text)
     ) {
-      if (scenario === "voicemail" && ms === 15000 && role === "Assistant")
+      if (scenario === "voicemail" && ms === messageAt && role === "Assistant")
         c.voicemailLine = c.lines.length;
       c.lines.push({ ms, role, text });
       if (role === "Remote") c.remoteTurns++;
@@ -223,7 +228,7 @@ function update() {
     t >= 11500
   )
     end("Voicemail detected · No message requested");
-  else if (scenario === "voicemail" && !personAnswered && t >= 19800)
+  else if (scenario === "voicemail" && !personAnswered && t >= messageAt + 4800)
     end("Simulated voicemail complete");
   else if (scenario === "answered" && t >= 20000) {
     c.transfer = true;
@@ -364,6 +369,7 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
         scenario = (a.scenario as Rehearsal) || "conversation";
         const d = review.draft;
         voicemail = review.voicemailPreview;
+        manualAt = null;
         keepWaiting = false;
         personAnswered = false;
         screeningActivity = 5000;
@@ -418,6 +424,19 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
         if (a.kind === "hangup") return end("Ended by operator");
         if (call.phase !== "connected")
           throw Error("Wait for a connected call.");
+        if (a.kind === "sendVoicemail") {
+          update();
+          if (
+            call.phase !== "connected" ||
+            !call.canSendVoicemail ||
+            a.value ||
+            manualAt !== null
+          )
+            throw Error("Voicemail is unavailable or already requested.");
+          manualAt = call.elapsed - 2400;
+          update();
+          return;
+        }
         if (a.kind === "keepWaiting" && call.screeningRemaining != null) {
           keepWaiting = true;
           call.screeningRemaining = null;
@@ -430,6 +449,7 @@ export function preview(name: string, a: Record<string, unknown>): unknown {
             call.pickup === "waitingTone")
         ) {
           personAnswered = true;
+          call.canSendVoicemail = false;
           call.pickup = "conversation";
           call.screeningRemaining = null;
           return;
