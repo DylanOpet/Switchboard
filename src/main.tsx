@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
 import "./guide.css";
 import "./summary.css";
+import "./recording.css";
 import App from "./App";
 createRoot(document.getElementById("root")!).render(
   <MotionConfig

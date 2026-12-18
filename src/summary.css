@@ -234,6 +234,18 @@ dialog.call-summary {
   line-height: 1.48;
   font-size: 15px;
 }
+.mail-preview .mail-words {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.mail-preview .mail-words .disclosure {
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.mail-preview .mail-words .disclosure-detail {
+  padding: 6px 0 2px;
+}
 .mail-quote + p {
   color: var(--muted);
   font-size: 13px;

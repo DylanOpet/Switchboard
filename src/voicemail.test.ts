@@ -5,6 +5,7 @@ import {
   suggestedBody,
   voicemailPreview,
   voicemailReport,
+  messageLine,
 } from "./voicemail";
 import { localRecap } from "./recap";
 
@@ -34,7 +35,10 @@ describe("Public voicemail", () => {
     expect(voicemailReport(row, lines)?.warning).toBe(true);
     expect(
       voicemailReport({ ...row, voicemailStatus: "notSent" }, [])?.title,
-    ).toBe("Voicemail not sent");
+    ).toBe("Voicemail unverified");
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "notSent" }, lines)?.title,
+    ).toBe("No voicemail detected");
     expect(
       voicemailReport({ ...row, voicemailStatus: "incomplete" }, [])?.warning,
     ).toBe(true);
@@ -45,6 +49,53 @@ describe("Public voicemail", () => {
       voicemailReport({ ...row, voicemailStatus: "disabled" }, [])?.warning,
     ).toBe(false);
     expect(voicemailReport(row, [])).toBeUndefined();
+  });
+  it("accounts for spontaneous speech in legacy records without claiming delivery", () => {
+    const row = {
+      live: true,
+      pickup: "mailboxMenu" as const,
+      voicemailStatus: "notSent" as const,
+    };
+    const lines = [
+      {
+        role: "Assistant" as const,
+        ms: 1700,
+        text: "I am calling to ask about an appointment.",
+      },
+      {
+        role: "Remote" as const,
+        ms: 41000,
+        text: "At the tone, please record your message.",
+      },
+      {
+        role: "Assistant" as const,
+        ms: 48400,
+        text: "Hi, this is Avery, calling to confirm the cancellation.",
+      },
+      { role: "Remote" as const, ms: 75000, text: "To review, re-record" },
+    ];
+    const speech = { startMs: 48640, toneMs: 49400 };
+    expect(messageLine(row, lines)).toBe(2);
+    expect(voicemailReport(row, lines)?.warning).toBe(false);
+    expect(voicemailReport(row, [], speech)?.detail).toMatch(
+      /clipped.*unconfirmed/,
+    );
+    expect(
+      voicemailReport(
+        { ...row, voicemailStatus: "unverified", speechAfterPrompt: true },
+        [],
+      )?.warning,
+    ).toBe(false);
+    expect(
+      voicemailReport({ ...row, voicemailStatus: "incomplete" }, lines, speech)
+        ?.warning,
+    ).toBe(true);
+    const outside = [lines[0], lines[1], lines[3], lines[2]];
+    expect(messageLine(row, outside)).toBeUndefined();
+    expect(voicemailReport(row, outside)?.warning).toBe(true);
+    expect(
+      voicemailReport({ ...row, live: false }, lines, speech),
+    ).toBeUndefined();
   });
   it("separates exactly two paragraphs and keeps wrapped lines together", () => {
     expect(

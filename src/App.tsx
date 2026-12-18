@@ -40,12 +40,14 @@ import { Monitor } from "./Monitor";
 import { Settings } from "./Settings";
 import { Profile } from "./Profile";
 import { scenarioDraft, scenarioFor, type Scenario } from "./recap";
-import { Summary } from "./CallSummary";
 import { Guide } from "./Guide";
 
 // Keep the active call console and its safety controls in the entry bundle.
 const History = lazy(() =>
   import("./History").then(({ History }) => ({ default: History })),
+);
+const Summary = lazy(() =>
+  import("./CallSummary").then(({ Summary }) => ({ default: Summary })),
 );
 
 export default function App() {
@@ -300,7 +302,8 @@ export default function App() {
           row.id === call?.id
             ? call.lines
             : row.saved
-              ? await api<Line[]>("transcript", { id: row.id })
+              ? // A damaged text entry must not prevent replay of separate audio.
+                await api<Line[]>("transcript", { id: row.id }).catch(() => [])
               : [],
       }),
     );
@@ -506,19 +509,21 @@ export default function App() {
       )}
       {profileDialog}
       {detail && (
-        <Summary
-          key={detail.row.id}
-          {...detail}
-          previewExample={
-            call?.id === detail.row.id && !call.live
-              ? previewExample
-              : undefined
-          }
-          close={() => showDetail(null)}
-          changed={changed}
-          setup={!detail.row.live ? () => resume() : undefined}
-          save={call?.id === detail.row.id ? save : undefined}
-        />
+        <Suspense fallback={null}>
+          <Summary
+            key={detail.row.id}
+            {...detail}
+            previewExample={
+              call?.id === detail.row.id && !call.live
+                ? previewExample
+                : undefined
+            }
+            close={() => showDetail(null)}
+            changed={changed}
+            setup={!detail.row.live ? () => resume() : undefined}
+            save={call?.id === detail.row.id ? save : undefined}
+          />
+        </Suspense>
       )}
     </div>
   );

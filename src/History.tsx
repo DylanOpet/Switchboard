@@ -5,6 +5,7 @@ import { Loader } from "@/components/motion/loader";
 import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  AudioLines,
   ChevronRight,
   History as HistoryIcon,
   FileCheck2,
@@ -178,7 +179,7 @@ function HistoryTable({
           <Button
             whileTap={undefined}
             onClick={() => open(r)}
-            aria-label={`Open summary for ${phone(r.destination)} on ${new Date(r.started).toLocaleString()}`}
+            aria-label={`Open summary for ${phone(r.destination)} on ${new Date(r.started).toLocaleString()}${r.recording && r.live ? ", check local recording" : ""}`}
           >
             {phone(r.destination)}
           </Button>
@@ -254,7 +255,17 @@ function HistoryTable({
         header: <span className="sr-only">Open summary</span>,
         cellClassName: "open-summary",
         width: "3.5%",
-        cell: () => <ChevronRight aria-hidden="true" />,
+        cell: (r) =>
+          r.recording && r.live ? (
+            <span
+              className="history-audio"
+              title="Open summary to listen to the local recording"
+            >
+              <AudioLines aria-hidden="true" />
+            </span>
+          ) : (
+            <ChevronRight aria-hidden="true" />
+          ),
       },
     ],
     [open, currentId],

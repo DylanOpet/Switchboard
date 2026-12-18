@@ -92,7 +92,11 @@ If Telnyx requests proof of phone ownership, follow its [Verified Numbers instru
 
 **Transcript missing.** Unsaved transcripts disappear when you discard the current call or quit. Enabling recording saves separate audio tracks. It does not approve transcript storage.
 
-**Recording incomplete.** Check [local storage](privacy.md#what-stays-on-the-computer), permissions and free space. A transfer, manual stop or interrupted session can end recording. A recording request in History does not guarantee two complete tracks.
+**Where do I replay a call?** Open **History**, choose the call and press **Play recording** at the bottom of the summary. Choose **Assistant** or **Remote** to isolate a speaker. A saved transcript alone contains text. Recording must have been enabled for the call.
+
+**An older call said “Voicemail not sent.”** Earlier versions could show that warning when the assistant spoke without a separate send instruction. Reopen the summary to check the original recording and saved transcript. **Voicemail attempted** means there is evidence of speech. If the opening overlaps the beep, the mailbox may have missed the first words. A review menu alone cannot confirm delivery.
+
+**Recording incomplete or unavailable.** Check [local storage](privacy.md#what-stays-on-the-computer), permissions and free space. A transfer, manual stop or interrupted session can end recording. A recording request in History does not guarantee two complete tracks. If only one is readable, you can still play that side.
 
 ## Replace a credential
 

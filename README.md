@@ -16,7 +16,9 @@ Open Switchboard and choose **Try a free simulation**. Watch the Assistant and R
 
 For more examples, choose **Settings → Simulate call** and open **Review simulation → Rehearsal**. Try an appointment, billing credit, support case or general inquiry. Select a timestamp in the summary to jump to the message behind it. Use the **Simulation** menu to compare the other examples.
 
-The 0.6.4 source build includes [voicemail previews and call screening](docs/call-controls.md#preview-a-voicemail). Paste two paragraphs into **Call objective** to use the second as an editable voicemail. Switchboard listens through business announcements and recognizes short 440 Hz mailbox beeps. If you hear the beep and the app is still waiting, choose **Send prepared voicemail now**. Call summaries flag missing or potentially incomplete messages.
+The 0.6.5 source build adds [recording playback](docs/call-controls.md#after-the-call). Open a recorded call in **History** to hear both sides together, isolate one speaker or play from a transcript timestamp. Previously recorded calls work too. Audio stays on your computer.
+
+For [voicemail](docs/call-controls.md#preview-a-voicemail), paste two paragraphs into **Call objective** to use the second as an editable message. Switchboard listens through business announcements and recognizes short 440 Hz mailbox beeps. The summary distinguishes evidence of speech from confirmation that a mailbox saved the message.
 
 To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
 

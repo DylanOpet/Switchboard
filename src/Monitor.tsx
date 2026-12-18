@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   Square,
+  Check,
   ArrowRightLeft,
   PhoneOff,
   Phone,
@@ -557,17 +558,20 @@ export function Monitor({
             <FileText />
             Call summary
           </Button>
-          <Button
-            className="ml-auto"
-            saved={call.saved}
-            savedText="Transcript saved"
-            statefulIcon={<Save />}
-            statefulIconPosition="start"
-            onClick={save}
-            disabled={call.saved || !call.lines.length}
-          >
-            Save transcript
-          </Button>
+          {call.saved ? (
+            <span className="transcript-saved ml-auto muted" role="status">
+              <Check aria-hidden="true" />
+              Transcript saved
+            </span>
+          ) : (
+            <Button
+              className="ml-auto"
+              onClick={save}
+              disabled={!call.lines.length}
+            >
+              <Save /> Save transcript
+            </Button>
+          )}
         </div>
       ) : (
         <Tools call={call} send={send} settings={allowlist} />
@@ -604,7 +608,12 @@ export function Monitor({
               {report?.warning && (
                 <strong className="warning">{report.title} · </strong>
               )}
-              {call.reason}{" "}
+              {report &&
+              !report.warning &&
+              call.phase === "ended" &&
+              call.reason === "Voicemail review menu reached"
+                ? report.title + " · Delivery unconfirmed"
+                : call.reason}{" "}
               {/recording|database/i.test(call.notice) ? call.notice : ""}
             </>
           ) : (

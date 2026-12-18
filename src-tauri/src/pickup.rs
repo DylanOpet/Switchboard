@@ -1,7 +1,7 @@
 //! What we can infer *after* the SIP leg answers. Neither an answer nor
 //! silence proves that a person or mailbox picked up. All clocks use the
 //! call's monotonic elapsed time, never a timestamp supplied by the peer.
-mod tone;
+pub(crate) mod tone;
 use crate::domain::{Call, Control, Phase};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -81,6 +81,9 @@ pub struct Listener {
     keep_waiting: bool,
     person: bool,
     sent_at: Option<u64>,
+    // Reflected speech and application instructions are independent signals.
+    // A brief filler must not count as a message.
+    independent_audio_ms: u64,
     manual: bool,
     output_audio: bool,
     playout_until: u64,
@@ -431,6 +434,7 @@ impl Listener {
     }
     pub fn disarm(&mut self, now: u64) {
         self.person = true;
+        self.independent_audio_ms = 0;
         self.possible_answer_at = None;
         self.screening_result = None;
         self.script = None;
@@ -459,6 +463,21 @@ impl Listener {
         if channel == 0 {
             if active {
                 self.assistant(now, true);
+                if self.sent_at.is_none()
+                    && self.script.is_some()
+                    && !self.mailbox_unavailable
+                    && self.recording_invited
+                    && matches!(self.stage, Pickup::Voicemail | Pickup::WaitingTone)
+                {
+                    self.independent_audio_ms += (raw.len() as u64).div_ceil(48);
+                    if self.independent_audio_ms >= 1300 {
+                        // The assistant started independently. Do not cue a
+                        // second message or attribute this speech to our script.
+                        self.output_audio = true;
+                        self.script = None;
+                        self.change(Pickup::LeavingMessage, now);
+                    }
+                }
                 // Output can arrive in bursts. Allow the received 24 kHz
                 // PCM16 audio to play before starting the hang-up grace.
                 if self.output_audio {
@@ -570,6 +589,7 @@ impl Listener {
                         )))
             {
                 self.recording_invited = false;
+                self.independent_audio_ms = 0;
                 self.last_tone = None;
                 self.change(Pickup::PhoneMenu, now);
                 return;
@@ -751,14 +771,15 @@ impl Listener {
                 return Action::RequestMessage;
             }
             if quiet >= 20_000 || age >= 60_000 {
-                return Action::End("No voicemail tone detected · No message sent");
+                return Action::End("No voicemail tone detected");
             }
         }
         if self.stage == Pickup::SendingMessage && age >= 12_000 {
             return Action::End("Voicemail speech unconfirmed · No retry");
         }
+        let grace = if self.sent_at.is_some() { 3500 } else { 8000 };
         if self.stage == Pickup::LeavingMessage
-            && now.saturating_sub(self.playout_until.max(self.last_output.unwrap_or(now))) >= 3500
+            && now.saturating_sub(self.playout_until.max(self.last_output.unwrap_or(now))) >= grace
         {
             return Action::End(if self.output_audio {
                 "Voicemail attempted · Delivery unconfirmed"
@@ -824,8 +845,12 @@ impl Call {
         if !row.live || (!row.pickup.mailbox() && self.listener.sent_at.is_none()) {
             return;
         }
+        row.speech_after_prompt = reviewed.is_some()
+            && self.listener.sent_at.is_none()
+            && self.listener.independent_audio_ms >= 1300;
         row.voicemail_status = Some(match reviewed {
             None => VoicemailStatus::Disabled,
+            Some(_) if row.speech_after_prompt => VoicemailStatus::Unverified,
             Some(_) if self.listener.sent_at.is_none() => VoicemailStatus::NotSent,
             Some(_) if !self.listener.output_audio || row.voicemail_line.is_none() => {
                 VoicemailStatus::Unverified
@@ -898,7 +923,7 @@ impl Call {
             Action::End(reason) => self.end(reason),
             Action::RequestMessage => {
                 if self.controls.try_send(Control::Voicemail).is_err() {
-                    self.end("Voicemail unavailable · No message sent");
+                    self.end("Voicemail instruction unavailable");
                 }
             }
         }

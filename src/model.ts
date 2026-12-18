@@ -194,6 +194,7 @@ export type Row = {
   voicemailLine?: number;
   voicemailStatus?:
     "disabled" | "notSent" | "unverified" | "incomplete" | "attempted";
+  speechAfterPrompt?: boolean;
   elapsed: number;
   connected: number | null;
   estimate: number;

@@ -3,7 +3,7 @@
 //! Work one 20 ms frame at a time, including across sideband packet boundaries.
 const FRAME: usize = 480;
 #[derive(Default)]
-pub(super) struct Tone {
+pub(crate) struct Tone {
     samples: Vec<f32>,
     frequency: f32,
     frames: u32,
@@ -15,7 +15,7 @@ impl Tone {
         self.frequency < 650.
     }
 
-    pub(super) fn sample(&mut self, sample: i16) -> bool {
+    pub(crate) fn sample(&mut self, sample: i16) -> bool {
         self.samples.push(sample as f32);
         if self.samples.len() != FRAME {
             return false;

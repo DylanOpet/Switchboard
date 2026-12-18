@@ -465,7 +465,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.transcriptReads), []);
   await page.setViewportSize({ width: 1280, height: 850 });
   await history("0142");
-  await dialog.getByText("Saved locally").waitFor();
+  await dialog.getByText("Transcript saved locally").waitFor();
   await dialog.getByText("Preparing AI recap…").waitFor();
   await dialog.getByText("AI recap", { exact: true }).waitFor();
   assert.equal(await dialog.locator(".located mark").innerText(), "AT-5821");

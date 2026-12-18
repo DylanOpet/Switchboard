@@ -26,6 +26,7 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowUpRight,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronUp,
   Circle,
@@ -40,6 +41,7 @@ import {
   PawPrint,
   Phone,
   PhoneIncoming,
+  Play,
   ReceiptText,
   Save,
   Search,
@@ -62,7 +64,18 @@ import {
   type Line,
 } from "./model";
 import { Dialog, Pairs } from "./Common";
-import { isAutomated, isMailbox, voicemailReport } from "./voicemail";
+import {
+  isAutomated,
+  isMailbox,
+  messageLine,
+  voicemailReport,
+} from "./voicemail";
+import {
+  RecordingPlayer,
+  useRecording,
+  type PlayerHandle,
+} from "./RecordingPlayer";
+import { durationOf, recordingStatus } from "./recording";
 import {
   scenarios,
   scenarioFor,
@@ -338,6 +351,8 @@ function Thread({
   version,
   tab,
   openTab,
+  playAt,
+  playableMs,
 }: {
   lines: Line[];
   name: string;
@@ -347,6 +362,8 @@ function Thread({
   version: number;
   tab: string;
   openTab: (tab: "thread") => void;
+  playAt: (ms: number) => void;
+  playableMs: number;
 }) {
   const [hit, setHit] = useState(0);
   const matches = useMemo(() => findMatches(lines, search), [lines, search]);
@@ -508,6 +525,12 @@ function Thread({
               role={l.role}
               name={name}
               ms={l.ms}
+              playAt={
+                l.ms < playableMs &&
+                (l.role === "Assistant" || l.role === "Remote")
+                  ? playAt
+                  : undefined
+              }
               continuation={follows(lines[i - 1], l)}
               tail={!follows(l, lines[i + 1])}
               located={active === i}
@@ -556,11 +579,31 @@ export function Summary({
   const scenario = scenarioFor(row, lines);
   const local = useMemo(() => localRecap(row, lines), [row, lines]);
   const data = state.state === "ready" ? state.data : local;
-  const report = voicemailReport(row, lines);
-  const line = row.voicemailLine;
+  const { eligible, info } = useRecording(row);
+  const player = useRef<PlayerHandle>(null);
+  const recording = recordingStatus(row, info);
+  const playableMs = info && !confirm ? durationOf(info) : 0;
+  const playAt = (ms: number) => player.current?.playAt(Math.max(0, ms - 250));
+  const evidence = voicemailReport(row, lines, info?.speech);
+  const report =
+    eligible &&
+    info === undefined &&
+    evidence?.warning &&
+    row.voicemailStatus !== "incomplete"
+      ? {
+          title: "Checking voicemail",
+          detail: "Checking the local audio for speech after the beep.",
+          warning: false,
+        }
+      : evidence;
+  const line = messageLine(row, lines);
+  const spokenAt =
+    info?.speech?.startMs ?? (line !== undefined ? lines[line]?.ms : undefined);
+  const replayAt =
+    spokenAt === undefined ? undefined : Math.max(0, spokenAt - 1000);
   const spokenMessage: Highlight | undefined =
     line !== undefined &&
-    isMailbox(row.pickup) &&
+    (isMailbox(row.pickup) || !!report) &&
     lines[line]?.role === "Assistant"
       ? {
           kind: "voicemail",
@@ -830,16 +873,38 @@ export function Summary({
                 )}
               </div>
               {report && <p role="status">{report.detail}</p>}
-              {spokenMessage && (
-                <p className="mail-quote">“{spokenMessage.value}”</p>
+              {replayAt !== undefined &&
+                spokenAt !== undefined &&
+                spokenAt < playableMs &&
+                !!info?.assistantFrames && (
+                  <Button
+                    className="replay-message"
+                    onClick={() => player.current?.playAt(replayAt)}
+                  >
+                    <Play fill="currentColor" aria-hidden="true" /> Play from{" "}
+                    {time(replayAt)}
+                  </Button>
+                )}
+              {spokenMessage &&
+                (spokenMessage.value.length > 150 && row.live ? (
+                  <Disclosure
+                    className="mail-words"
+                    title="What the assistant said"
+                  >
+                    <p className="mail-quote">“{spokenMessage.value}”</p>
+                  </Disclosure>
+                ) : (
+                  <p className="mail-quote">“{spokenMessage.value}”</p>
+                ))}
+              {(!report || row.phase === "failed" || uncertain) && (
+                <p
+                  className={
+                    uncertain || row.phase === "failed" ? "danger" : undefined
+                  }
+                >
+                  {status}
+                </p>
               )}
-              <p
-                className={
-                  uncertain || row.phase === "failed" ? "danger" : undefined
-                }
-              >
-                {status}
-              </p>
               {row.live && mailbox && !report && mailboxHint && (
                 <small>{mailboxHint}</small>
               )}
@@ -914,7 +979,7 @@ export function Summary({
               </div>
               <div>
                 <dt>Recording</dt>
-                <dd>{row.recording ? "Requested" : "Off"}</dd>
+                <dd>{recording}</dd>
               </div>
             </dl>
             <Disclosure title="Session details" className="session-info" reveal>
@@ -922,7 +987,7 @@ export function Summary({
                 items={[
                   ["Session", title(row.voice) + " · GPT-Live 1.1"],
                   ["Total elapsed", time(row.elapsed)],
-                  ...(!showStatus
+                  ...(!showStatus || report
                     ? [["Outcome", status] as [string, string]]
                     : []),
                   [
@@ -960,8 +1025,14 @@ export function Summary({
                   ],
                   [
                     "Audio",
-                    row.recording
-                      ? "Requested · Check local tracks"
+                    row.recording && row.live
+                      ? info
+                        ? info.assistantFrames && info.remoteFrames
+                          ? "Assistant and remote"
+                          : info.assistantFrames
+                            ? "Assistant only"
+                            : "Remote only"
+                        : recording
                       : "Recording off",
                   ],
                   ...(row.session
@@ -976,6 +1047,8 @@ export function Summary({
         </section>
         {lines.length > 0 && (
           <Thread
+            playAt={playAt}
+            playableMs={playableMs}
             lines={lines}
             name={data.name}
             selected={selected}
@@ -987,6 +1060,9 @@ export function Summary({
           />
         )}
       </div>
+      {eligible && !approval && (
+        <RecordingPlayer ref={player} row={row} info={info} />
+      )}
       {!approval && error && (
         <Problem className="dialog-error" dismiss={cancelApproval}>
           {error}
@@ -1054,25 +1130,29 @@ export function Summary({
             </Button>
           )}
           <span className="storage-label muted" role="status">
-            {row.saved
-              ? native
-                ? "Saved locally"
-                : "Saved until reload"
-              : lines.length
-                ? "In memory only"
-                : "Not stored"}
+            {row.saved && !lines.length ? (
+              "Saved transcript unavailable"
+            ) : row.saved ? (
+              native ? (
+                <>
+                  <Check aria-hidden="true" /> Transcript saved locally
+                </>
+              ) : (
+                "Saved until reload"
+              )
+            ) : lines.length ? (
+              "In memory only"
+            ) : (
+              "Transcript not saved"
+            )}
           </span>
-          {save && !!lines.length && (
+          {save && !!lines.length && !row.saved && (
             <Button
               data-action="save"
-              disabled={pending || row.saved}
-              saved={row.saved}
-              savedText="Transcript saved"
-              statefulIcon={<Save />}
-              statefulIconPosition="start"
+              disabled={pending}
               onClick={() => action("save")}
             >
-              Save transcript
+              <Save /> Save transcript
             </Button>
           )}
           <Button

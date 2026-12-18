@@ -5,6 +5,7 @@ mod engine;
 mod examples;
 mod live;
 mod pickup;
+mod playback;
 mod profile;
 mod provider;
 mod recap;
@@ -487,6 +488,8 @@ fn main() {
             control,
             history,
             transcript,
+            playback::recording_info,
+            playback::recording_chunk,
             call_recap,
             example_summary,
             approve_transcript,

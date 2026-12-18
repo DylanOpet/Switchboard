@@ -2,6 +2,7 @@ import topics from "./voicemail-topics.json";
 import {
   introduction,
   phone,
+  time,
   type Draft,
   type Identity,
   type Pickup,
@@ -81,35 +82,90 @@ export const isMailbox = (p?: Pickup) =>
 export const isAutomated = (p?: Pickup) =>
   isMailbox(p) || isScreening(p) || p === "phoneMenu";
 
-// Old histories didn't distinguish review-menu dialogue from a human.
-// Only infer an unverified outcome from a clear recording prompt + IVR.
+const invitation = /(?:record|leave) (?:a|your|an additional) message/i;
+const reviewMenu =
+  /to review,? re[- ]?record|to review your message|mark your message (?:private|urgent)|send your message as is|your message has been sent/i;
+
 export function hasReviewMenu(lines: Line[]) {
   const remote = lines
     .filter((l) => l.role === "Remote")
     .map((l) => l.text)
     .join(" ");
-  return (
-    /(?:record|leave) (?:a|your) message/i.test(remote) &&
-    /to review,? re-?record|mark your message (?:private|urgent)|send your message as is|your message has been sent/i.test(
-      remote,
-    )
-  );
+  return invitation.test(remote) && reviewMenu.test(remote);
+}
+
+// The initial screening introduction and anything said to the review menu
+// are outside the recording window. Older records may lack voicemailLine.
+type MailRow = Pick<
+  Row,
+  "live" | "voicemailStatus" | "pickup" | "voicemailLine" | "speechAfterPrompt"
+>;
+export function messageLine(row: MailRow, lines: Line[]) {
+  if (
+    row.voicemailLine !== undefined &&
+    lines[row.voicemailLine]?.role === "Assistant"
+  )
+    return row.voicemailLine;
+  if (!isMailbox(row.pickup) && !hasReviewMenu(lines)) return;
+  let invited = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.role === "Remote") {
+      if (reviewMenu.test(line.text)) break;
+      invited ||= invitation.test(line.text);
+    } else if (
+      line.role === "Assistant" &&
+      invited &&
+      line.text.trim().split(/\s+/).length >= 6 &&
+      !/\b(?:wait(?:ing)? silently|stay(?:ing)? quiet|wait for (?:a|the) (?:beep|tone))\b/i.test(
+        line.text,
+      )
+    ) {
+      return i;
+    }
+  }
 }
 
 export function voicemailReport(
-  row: Pick<Row, "live" | "voicemailStatus" | "pickup">,
+  row: MailRow,
   lines: Line[],
+  speech?: { startMs: number; toneMs: number } | null,
 ) {
   if (!row.live) return;
-  const result =
-    row.voicemailStatus ?? (hasReviewMenu(lines) ? "unverified" : undefined);
+  const reviewed = row.pickup === "mailboxMenu" || hasReviewMenu(lines);
+  const result = row.voicemailStatus ?? (reviewed ? "unverified" : undefined);
+  // In 0.6.4 "notSent" meant no explicit control was dispatched. The
+  // model may already have spoken. Never infer delivery from a control or IVR.
+  if (
+    result !== "incomplete" &&
+    result !== "disabled" &&
+    (speech ||
+      row.speechAfterPrompt ||
+      (reviewed && messageLine(row, lines) !== undefined))
+  ) {
+    const early = speech && speech.startMs < speech.toneMs - 200;
+    return {
+      warning: false,
+      title: "Voicemail attempted",
+      detail:
+        (early
+          ? "The assistant started before the " +
+            time(speech.toneMs) +
+            " beep. The opening may be clipped."
+          : speech
+            ? "The assistant spoke after the " + time(speech.toneMs) + " beep."
+            : "The assistant spoke after the voicemail greeting.") +
+        (reviewed ? " The mailbox offered a review." : "") +
+        " Delivery is unconfirmed.",
+    };
+  }
   switch (result) {
     case "notSent":
       return {
         warning: true,
-        title: "Voicemail not sent",
+        title: lines.length ? "No voicemail detected" : "Voicemail unverified",
         detail:
-          "Switchboard never requested the prepared message. Contact the recipient directly.",
+          "Switchboard couldn’t verify a spoken message. Check any available recording.",
       };
     case "incomplete":
       return {

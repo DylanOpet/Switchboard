@@ -52,6 +52,8 @@ Simulations and opening History never request a new recap. The app falls back to
 | Memory | Current draft, unsaved dialogue and recaps, live controls and active session data. The current unsaved transcript is lost when discarded, replaced or closed. |
 | Local recordings folder | When authorized, separate assistant and remote WAV files. Each track is mono, 24 kHz, 16-bit PCM. Missing audio events or interruptions can leave gaps or incomplete files. |
 
+Opening a recorded call in **History** reads the local tracks to show the waveform and, for voicemail, check the timing of speech near a possible beep. Press Play to listen. Switchboard mixes the tracks in memory in short blocks, without creating a combined file or sending audio to an external service. Saving or discarding the text transcript is a separate choice.
+
 The release build uses the following [application data folder](https://v2.tauri.app/reference/javascript/api/namespacepath/#applocaldatadir). Look for `switchboard.sqlite3` and, after recording, the `recordings` subfolder.
 
 - Windows — `%LOCALAPPDATA%\io.github.dylanopet.switchboard\`

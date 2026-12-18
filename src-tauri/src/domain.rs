@@ -376,6 +376,10 @@ pub struct Record {
     pub voicemail_line: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voicemail_status: Option<crate::pickup::VoicemailStatus>,
+    // Keep the existing status vocabulary readable on downgrade. This records
+    // speech activity separately, never its content or a delivery assertion.
+    #[serde(default)]
+    pub speech_after_prompt: bool,
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -458,6 +462,7 @@ impl Call {
             pickup: Pickup::Unknown,
             voicemail_line: None,
             voicemail_status: None,
+            speech_after_prompt: false,
         };
         Self {
             listener: Listener::new(r.voicemail_preview.as_deref()),

@@ -266,7 +266,7 @@ fn screening_mailbox_cannot_send_without_a_clean_ending_tone() {
     assert_eq!(s.tick(46_500, 90), Action::Wait);
     assert_eq!(
         s.tick(66_500, 90),
-        Action::End("No voicemail tone detected · No message sent")
+        Action::End("No voicemail tone detected")
     );
     assert!(s.take_script(66_600).is_none());
 }
@@ -506,7 +506,7 @@ fn no_message_before_tone_or_on_abandoned_request() {
     assert_eq!(s.tick(3000, 90), Action::Wait);
     assert_eq!(
         s.tick(22_400, 90),
-        Action::End("No voicemail tone detected · No message sent")
+        Action::End("No voicemail tone detected")
     );
     assert!(s.take_script(22400).is_none());
     let mut off = Listener::new(None);
@@ -762,6 +762,41 @@ fn post_recording_menu_ends_call_without_keypress_or_delivery_claim() {
         assert_eq!(c.view.row.voicemail_status, Some(VoicemailStatus::NotSent));
         assert!(c.view.row.voicemail_line.is_none());
     }
+}
+
+#[test]
+fn speech_before_the_tone_does_not_get_a_second_instruction_or_a_false_miss() {
+    let (mut c, mut rx) = waiting_for_tone();
+    let output = tone(310., 620., 20);
+    c.line(
+        "Assistant",
+        "Hi, this is Avery, calling to confirm the cancellation.",
+        1300,
+        2600,
+        true,
+    );
+    for packet in 0..120 {
+        let now = 1300 + packet * 20;
+        c.tick(now);
+        c.listener.audio(now, 0, true, &output);
+        if packet == 38 {
+            c.listener.simulated_beep(now);
+            assert!(!c.listener.on_tone_end(now));
+        }
+    }
+    c.tick(4700);
+    assert!(!c.can_send_voicemail());
+    assert_eq!(c.view.row.pickup, Pickup::LeavingMessage);
+    c.tick(10_050);
+    c.line("Remote", "To review, re-record", 10_050, 10_350, true);
+    assert_eq!(c.view.row.pickup, Pickup::MailboxMenu);
+    assert!(rx.try_recv().is_err());
+    c.finish_voicemail(Some(MESSAGE));
+    assert_eq!(
+        c.view.row.voicemail_status,
+        Some(VoicemailStatus::Unverified)
+    );
+    assert!(c.view.row.speech_after_prompt);
 }
 
 #[test]

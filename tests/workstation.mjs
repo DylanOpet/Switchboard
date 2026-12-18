@@ -272,7 +272,13 @@ export async function testWorkstation(browser, origin, bridge) {
       await action("Done").click();
       await button("Save transcript").click();
       await action("Approve and save").click();
-      await action("Transcript saved").waitFor();
+      await summary
+        .getByRole("status")
+        .filter({
+          hasText: bridge ? "Transcript saved locally" : "Saved until reload",
+        })
+        .waitFor();
+      assert.equal(await action("Transcript saved").count(), 0);
       assert.equal(await page.evaluate(() => window.microphoneRequests), 0);
       assert.deepEqual(errors, []);
     } finally {

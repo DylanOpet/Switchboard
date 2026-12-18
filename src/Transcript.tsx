@@ -14,7 +14,7 @@ import {
 } from "@/components/agents/message-bubble";
 import { ThinkingShimmer } from "@/components/agents/loading-states/thinking-shimmer";
 import { StreamingResponse } from "@/components/agents/streaming-response";
-import { Bot, Phone, StickyNote } from "lucide-react";
+import { Bot, Phone, Play, StickyNote } from "lucide-react";
 import { time, type Line } from "./model";
 import "./transcript.css";
 
@@ -60,6 +60,7 @@ export const Utterance = memo(function Utterance({
   continuation,
   animate,
   live,
+  playAt,
   children,
 }: {
   role: Line["role"];
@@ -71,6 +72,7 @@ export const Utterance = memo(function Utterance({
   tail: boolean;
   animate?: boolean;
   live?: boolean;
+  playAt?: (ms: number) => void;
   children: ReactNode;
 }) {
   const outgoing = role !== "Remote";
@@ -103,7 +105,20 @@ export const Utterance = memo(function Utterance({
           {role === "Remote" && <Phone aria-hidden="true" />}
           {role === "Context" && <StickyNote aria-hidden="true" />}
           <strong>{speaker}</strong>
-          <time>{time(ms)}</time>
+          {playAt ? (
+            <button
+              type="button"
+              className="replay-stamp"
+              aria-label={"Play recording from " + time(ms)}
+              title={"Play from " + time(ms)}
+              onClick={() => playAt(ms)}
+            >
+              <Play fill="currentColor" aria-hidden="true" />
+              <time>{time(ms)}</time>
+            </button>
+          ) : (
+            <time>{time(ms)}</time>
+          )}
           {(role === "Operator" || role === "Context") && (
             <MessageStatus
               className="instruction-receipt"

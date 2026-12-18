@@ -48,6 +48,7 @@ enum Window {
     First,
     Repeat,
     Missed,
+    AlreadySpeaking,
 }
 
 fn replay(pcm: &[u8], packet_ms: usize, window: Window, output: &[u8]) -> Vec<u64> {
@@ -62,7 +63,14 @@ fn replay(pcm: &[u8], packet_ms: usize, window: Window, output: &[u8]) -> Vec<u6
     let mut c = Call::new(&review, watch::channel(false).0, tx);
     let mut pending = HashMap::new();
     receive(&mut c, json!({"type":"transport.answered"}));
-    let mut script = GREETING.iter().peekable();
+    let mut prompts = GREETING.to_vec();
+    if window == Window::AlreadySpeaking {
+        // The mailbox did not ask a second time. The assistant was already
+        // speaking when the recording beep finished.
+        prompts.retain(|(at, _)| *at < 49_000);
+        prompts.push((75_000, "To review, re-record"));
+    }
+    let mut script = prompts.iter().peekable();
     let mut commands = vec![];
     let mut output = output.chunks(packet_ms * 48);
     let mut stopped_at = None;
@@ -80,7 +88,8 @@ fn replay(pcm: &[u8], packet_ms: usize, window: Window, output: &[u8]) -> Vec<u6
                 Outcome::Continue
             ));
         }
-        let mask_first = window != Window::First && ms > 49_300 && ms <= 49_850;
+        let mask_first =
+            matches!(window, Window::Repeat | Window::Missed) && ms > 49_300 && ms <= 49_850;
         let mask_second = window == Window::Missed && ms > 62_050 && ms <= 62_600;
         let data = if mask_first || mask_second {
             vec![0; packet.len()]
@@ -121,6 +130,20 @@ fn replay(pcm: &[u8], packet_ms: usize, window: Window, output: &[u8]) -> Vec<u6
         );
         eprintln!("Both beeps masked: no commands, stopped for review menu at {stopped_at:?} ms, not sent");
     }
+    if window == Window::AlreadySpeaking {
+        assert!(commands.is_empty(), "Must not cue a duplicate message");
+        assert!(
+            matches!(stopped_at, Some(75_000..=75_200)),
+            "Unexpected stop at {stopped_at:?}"
+        );
+        assert_eq!(c.view.row.pickup, crate::pickup::Pickup::MailboxMenu);
+        c.finish_voicemail(review.voicemail_preview.as_deref());
+        assert_eq!(
+            c.view.row.voicemail_status,
+            Some(crate::pickup::VoicemailStatus::Unverified)
+        );
+        assert!(c.view.row.speech_after_prompt);
+    }
     for (_, msg) in &commands {
         assert_eq!(msg["type"], "session.instructions.append");
         assert!(msg["content"].as_str().unwrap().ends_with(&format!(
@@ -158,6 +181,23 @@ fn business_greeting_then_record_prompt_and_low_beep() {
     }
     assert_one_cue(&pcm);
     replay(&pcm, 80, Window::Missed, &[]);
+    pcm.resize(77_000 * 48, 0);
+    pcm[60_000 * 48..].fill(0);
+    let mut output = vec![0u8; pcm.len()];
+    for frame in output[48_600 * 48..68_400 * 48].chunks_exact_mut(2) {
+        frame.copy_from_slice(&1500_i16.to_le_bytes());
+    }
+    replay(&pcm, 80, Window::AlreadySpeaking, &output);
+}
+
+#[test]
+#[ignore = "Read-only paired mailbox recording with speech over the tone and then review"]
+fn private_speech_across_beep() {
+    let pcm = read_track(std::env::var_os("SWITCHBOARD_REPLAY_WAV").unwrap());
+    let output = read_track(std::env::var_os("SWITCHBOARD_REPLAY_OUTPUT").unwrap());
+    for packet_ms in [20, 80, 100, 200] {
+        replay(&pcm, packet_ms, Window::AlreadySpeaking, &output);
+    }
 }
 
 fn read_track(path: std::ffi::OsString) -> Vec<u8> {

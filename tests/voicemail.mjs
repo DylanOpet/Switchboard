@@ -360,10 +360,12 @@ export async function testVoicemail(browser, origin, bridge) {
       await button("History").click();
       await page.getByRole("button", { name: /^Open summary for/ }).click();
       const warning = dialog.locator("[data-mail-warning]");
-      await warning.getByText("Voicemail not sent", { exact: true }).waitFor();
+      await warning
+        .getByText("Voicemail unverified", { exact: true })
+        .waitFor();
       assert.match(
         await warning.getByRole("status").innerText(),
-        /never requested/,
+        /couldn’t verify a spoken message/,
       );
       assert.equal(await dialog.getByText(/Next steps?/).count(), 0);
       await shot("missed");

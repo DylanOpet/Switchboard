@@ -104,6 +104,13 @@ impl Db {
             .map_err(|_| ERR)?;
         rows.map(|v| parse(&v.map_err(|_| ERR)?)).collect()
     }
+    pub fn record(&self, id: &str) -> Result<Record> {
+        let text: String = self
+            .0
+            .query_row("SELECT metadata FROM calls WHERE id=?", [id], |r| r.get(0))
+            .map_err(|_| "Call unavailable.")?;
+        parse(&text)
+    }
     pub fn save(&self, v: &Snapshot, recap: &crate::recap::State) -> Result<()> {
         let mut row = v.row.clone();
         row.saved = true;
@@ -178,17 +185,23 @@ fn prior_databases_keep_saved_dialogue_and_require_explicit_recap_opt_in() {
     call.view.row.saved = true;
     call.line("Remote", "Thanks.", 0, 0, false);
     let row = &call.view.row;
+    let mut prior_row = serde_json::to_value(row).unwrap();
+    prior_row
+        .as_object_mut()
+        .unwrap()
+        .remove("speechAfterPrompt");
     conn.execute(
         "INSERT INTO calls VALUES(?,?,?,?)",
         params![
             row.id,
             i64::try_from(row.started).unwrap(),
-            serde_json::to_string(row).unwrap(),
+            prior_row.to_string(),
             serde_json::to_string(&call.view.lines).unwrap()
         ],
     )
     .unwrap();
     let db = Db::open(conn).unwrap();
+    assert!(!db.record(&row.id).unwrap().speech_after_prompt);
     assert!(!db.setup().unwrap().auto_recap);
     db.save_setup(&Preferences {
         auto_recap: true,

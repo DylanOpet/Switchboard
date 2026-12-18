@@ -1,0 +1,201 @@
+.recording-player,
+.recording-empty {
+  flex: none;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+}
+.recording-player {
+  display: grid;
+  grid-template-columns: auto auto minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.recording-empty,
+.storage-label,
+.transcript-saved,
+.history-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.recording-empty,
+.recording-only {
+  color: var(--muted);
+  font-size: 13px;
+}
+.recording-empty svg,
+.storage-label svg,
+.transcript-saved svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.history-audio,
+.recording-empty svg {
+  color: var(--accent);
+}
+.storage-label svg,
+.transcript-saved svg {
+  color: var(--mint);
+}
+.recording-player button.play-recording {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--action);
+  color: white;
+}
+.recording-player .play-recording:hover:enabled {
+  background: var(--action-hover);
+}
+.recording-player .play-recording svg {
+  width: 17px;
+  height: 17px;
+}
+.recording-caption {
+  display: grid;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.recording-caption strong {
+  font-weight: 550;
+}
+.recording-caption > span {
+  font: 12px/1.55 var(--mono);
+  color: var(--secondary);
+}
+.recording-caption > span span {
+  color: var(--muted);
+}
+.replay-wave {
+  position: relative;
+  margin: 0 6px;
+  height: 42px;
+}
+.replay-wave svg,
+.replay-wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.replay-wave input {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+.replay-wave input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.replay-wave input::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 40px;
+  background: var(--text);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #0006;
+}
+.replay-wave input::-moz-range-thumb {
+  height: 39px;
+  width: 3px;
+  background: var(--text);
+  border: 0;
+}
+.recording-player [role="alert"] {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--caution);
+}
+.recording-sides {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.recording-sides button {
+  background: transparent;
+  color: var(--secondary);
+  border: none;
+  border-radius: 8px;
+  height: 30px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.recording-sides button[aria-pressed="true"] {
+  background: var(--hover);
+  color: white;
+}
+.call-summary .replay-message,
+.call-summary button.replay-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.call-summary .replay-message {
+  border: 0;
+  background: var(--tint);
+  height: 30px;
+  padding: 0 10px;
+  align-self: flex-start;
+  margin: 3px 0;
+}
+.call-summary button.replay-stamp {
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 5px;
+  line-height: inherit;
+}
+.call-summary .replay-stamp:hover {
+  background: var(--tint);
+}
+.call-summary .replay-stamp time {
+  color: inherit;
+}
+.call-summary .replay-message svg,
+.call-summary .speaker .replay-stamp svg {
+  width: 11px;
+  height: 11px;
+}
+.call-summary:has(.no-lines) .recording-player {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.call-summary:has(.no-lines) .recording-sides,
+.call-summary:has(.no-lines) .recording-only {
+  grid-column: 1 / -1;
+}
+.call-summary:has(.no-lines) .recording-sides button {
+  flex: 1;
+}
+@media (max-width: 700px), (max-height: 669px) {
+  .recording-player {
+    padding-block: 9px;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .recording-sides,
+  .recording-only {
+    grid-column: 1 / -1;
+  }
+  .recording-sides button {
+    flex: 1;
+    height: 28px;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+}
