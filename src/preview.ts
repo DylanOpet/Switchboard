@@ -112,11 +112,15 @@ function update() {
       if (t >= 13000)
         c.pickup = t >= 20000 && t < 28000 ? "hold" : "conversation";
     } else if (scenario === "voicemail") {
-      script.push([
-        11000,
-        "Remote",
-        "I can’t answer right now. Please leave a message after the tone.",
-      ]);
+      script.push(
+        [8000, "Remote", "Thanks. Please stay on the line."],
+        [
+          11000,
+          "Remote",
+          "I’m sorry, this person is not available. If you would like to leave an additional message, please reply after the tone.",
+        ],
+      );
+      if (t >= 8000) screeningActivity = Math.max(screeningActivity, 8000);
       if (t >= 11000 && !personAnswered) {
         c.pickup =
           t < 11600

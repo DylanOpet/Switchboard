@@ -243,6 +243,72 @@ fn quiet_context_is_correlated_without_splitting_a_turn_or_becoming_an_instructi
 }
 
 #[test]
+fn screening_to_voicemail_sends_on_the_quiet_tail_before_any_more_speech() {
+    use crate::pickup::Pickup;
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use tokio::sync::{mpsc, watch};
+    let mut r = review(true);
+    r.config.seconds = 1800;
+    r.config.budget = 1.50;
+    r.draft.voicemail.mode = crate::voicemail::Mode::Custom;
+    r.draft.voicemail.message = "Could you move my appointment to Friday?".into();
+    let r = Review::new(r.draft, r.config).unwrap();
+    let wire = body(&r, &secrets()).unwrap();
+    assert!(!wire.to_string().contains("move my appointment"));
+    let (tx, mut rx) = mpsc::channel(4);
+    let mut c = Call::new(&r, watch::channel(false).0, tx);
+    let mut pending = HashMap::new();
+    receive(&mut c, json!({"type":"transport.answered"}));
+    for (ms, role, words) in [
+        (0, "input", "Hi, if you record your name and reason for calling, I'll see if this person is available."),
+        (6000, "output", "Hi, this is Avery. I'm calling about scheduling."),
+        (19_000, "input", "Thanks, Jordan, please stay on the line."),
+        (44_000, "input", "I'm sorry, this person is not available."),
+        (45_100, "input", " If you would like to leave an add"),
+        (46_100, "input", "itional message, please reply after the "),
+        (47_100, "input", "tone."),
+    ] {
+        c.tick(ms);
+        let delta = json!({"type": format!("session.{role}_transcript.delta"), "delta":words});
+        assert!(matches!(receive(&mut c, delta), Outcome::Continue));
+        assert!(rx.try_recv().is_err());
+    }
+    c.tick(48_000);
+    assert_eq!(c.view.row.pickup, Pickup::WaitingTone);
+    let beep = (0..6240)
+        .flat_map(|i| {
+            let v = 4200. * (i as f32 * std::f32::consts::TAU * 660. / 24000.).sin();
+            (v as i16).to_le_bytes()
+        })
+        .collect::<Vec<_>>();
+    let frame = |id: &str, raw: &[u8]| {
+        json!({
+            "type":"session.input_audio.append","event_id":id,"audio":STANDARD.encode(raw)
+        })
+    };
+    assert!(matches!(
+        receive(&mut c, frame("beep", &beep)),
+        Outcome::Continue
+    ));
+    c.tick(48_100);
+    assert!(rx.try_recv().is_err());
+    let tail = frame("quiet", &[0; 3840]);
+    let Outcome::Send(msg) = event(&mut c, &tail, &mut pending, &mut None) else {
+        panic!("No immediate voicemail instruction after the beep");
+    };
+    assert_eq!(msg["type"], "session.instructions.append");
+    let text = msg["content"].as_str().unwrap();
+    assert!(text.ends_with(&format!("<say>{}</say>", r.voicemail_preview.unwrap())));
+    assert_eq!(c.view.row.pickup, Pickup::SendingMessage);
+    assert!(matches!(receive(&mut c, tail), Outcome::Continue));
+    assert!(send_control(&mut c, Control::Voicemail, &mut pending).is_none());
+    c.tick(48_500);
+    assert!(rx.try_recv().is_err());
+    assert_eq!(c.view.row.assistant_turns, 1);
+    assert!(c.view.row.voicemail_line.is_none());
+}
+
+#[test]
 fn reflected_mailbox_beep_requests_only_the_reviewed_script_once() {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     use tokio::sync::{mpsc, watch};

@@ -421,11 +421,10 @@ async fn simulate(state: &Shared, w: &mut Worker) -> Finish {
                 ),
             ]);
         } else if scenario == Rehearsal::Voicemail {
-            lines.push((
-                11,
-                "Remote",
-                "I can’t answer right now. Please leave a message after the tone.".into(),
-            ));
+            lines.extend([
+                (8, "Remote", "Thanks. Please stay on the line.".into()),
+                (11, "Remote", "I’m sorry, this person is not available. If you would like to leave an additional message, please reply after the tone.".into()),
+            ]);
         }
         lines
     } else if scenario != Rehearsal::Conversation {

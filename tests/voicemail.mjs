@@ -153,8 +153,15 @@ export async function testVoicemail(browser, origin, bridge) {
     await button("Send context").click();
     await log.getByText("Friday works.", { exact: true }).waitFor();
     assert.equal(await log.locator(".from-Assistant").count(), 1);
+    await advance(11000);
+    await phase("Waiting for recipient");
+    await log.getByText(/Please stay on the line/).waitFor();
+    assert.equal(await log.getByText(message, { exact: true }).count(), 0);
     await advance(13500);
     await phase("Voicemail greeting");
+    await log
+      .getByText(/leave an additional message, please reply after the tone/)
+      .waitFor();
     await advance(14900);
     await phase("Waiting for tone");
     await shot("tone");

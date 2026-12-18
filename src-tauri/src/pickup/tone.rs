@@ -16,7 +16,8 @@ impl Tone {
         if self.samples.len() != FRAME {
             return false;
         }
-        let frequency = single_tone(&self.samples);
+        let energy = self.samples.iter().map(|s| s * s).sum::<f32>();
+        let frequency = single_tone(&self.samples, energy);
         self.samples.clear();
         if let Some(f) = frequency {
             if (f - self.frequency).abs() > 25. {
@@ -26,6 +27,13 @@ impl Tone {
             self.frames = self.frames.saturating_add(1);
             self.quiet = 0;
         } else if self.frames > 0 {
+            // The first frame may straddle the end of the tone. Speech
+            // or music continuing across the tail isn't a recording cue.
+            if self.quiet > 0 && energy > FRAME as f32 * 164.0_f32.powi(2) {
+                self.quiet = 0;
+                self.frames = 0;
+                return false;
+            }
             self.quiet += 1;
             // Require the end of the tone. Ignore clicks, long signals and
             // short dropouts in a continuous tone.
@@ -40,8 +48,7 @@ impl Tone {
     }
 }
 
-fn single_tone(x: &[f32]) -> Option<f32> {
-    let energy = x.iter().map(|s| s * s).sum::<f32>();
+fn single_tone(x: &[f32], energy: f32) -> Option<f32> {
     if energy < FRAME as f32 * 150.0_f32.powi(2) {
         return None;
     }

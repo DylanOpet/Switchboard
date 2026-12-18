@@ -49,10 +49,13 @@ pub struct Listener {
     // Late transcript deltas can identify a mailbox just after the beep.
     // An unrelated tone from an earlier prompt must never be reused.
     turn_start: u64,
-    potential_answer: bool,
+    possible_answer_at: Option<u64>,
     last_activity: u64,
     last_output: Option<u64>,
     last_tone: Option<u64>,
+    // A screener can announce the result, invite a message and describe
+    // the tone in separate turns. Never carry this evidence to a person.
+    screening_result: Option<ScreeningResult>,
     mailbox_unavailable: bool,
     tone: tone::Tone,
     since: u64,
@@ -137,7 +140,7 @@ fn mailbox(text: &str) -> bool {
     )
 }
 
-fn unavailable(text: &str) -> bool {
+fn closed_mailbox(text: &str) -> bool {
     any(
         text,
         &[
@@ -154,6 +157,71 @@ fn unavailable(text: &str) -> bool {
             "voicemail has not been set up",
         ],
     )
+}
+
+struct ScreeningResult {
+    started: u64,
+    invited: bool,
+}
+
+fn person_unavailable(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "person is not available",
+            "person isn t available",
+            "person is unavailable",
+            "person is currently unavailable",
+            "person is not currently available",
+            "person is currently not available",
+            "person you are calling is not available",
+            "person you re calling is not available",
+            "person you are calling is unavailable",
+            "person you re calling is unavailable",
+            "they are not available",
+            "they re not available",
+            "they aren t available",
+        ],
+    )
+}
+
+fn message_invitation(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "leave an additional message",
+            "leave another message",
+            "record an additional message",
+            "leave a message",
+            "leave your message",
+        ],
+    )
+}
+
+fn after_signal(text: &str) -> bool {
+    any(
+        text,
+        &[
+            "after the tone",
+            "after the beep",
+            "at the tone",
+            "at the beep",
+        ],
+    )
+}
+
+// A brief pause after "Thanks, [name]" or "I'm sorry" can split the
+// screening announcement. Allow the rest of the sentence to catch up
+// without treating a bare courtesy as proof of automation indefinitely.
+fn answer_delay(text: &str) -> u64 {
+    if matches!(text, "i m sorry" | "sorry")
+        || ((text.starts_with("thanks ") || text.starts_with("thank you "))
+            && text.split_whitespace().count() <= 5)
+    {
+        5000
+    } else {
+        1600
+    }
 }
 
 fn screener_followup(text: &str) -> bool {
@@ -237,7 +305,8 @@ impl Listener {
     }
     pub fn disarm(&mut self, now: u64) {
         self.person = true;
-        self.potential_answer = false;
+        self.possible_answer_at = None;
+        self.screening_result = None;
         self.script = None;
         self.last_tone = None;
         self.change(Pickup::Conversation, now);
@@ -311,7 +380,7 @@ impl Listener {
         self.last_activity = now;
         self.last_word = Some(now);
         if self.stage.mailbox()
-            && self.turn_start > self.since
+            && (new_turn || self.turn_start > self.since)
             && (direct_reply(&text)
                 || hold(&text)
                 || matches!(text.as_str(), "hello" | "hello there" | "yes hello"))
@@ -330,34 +399,66 @@ impl Listener {
             }
             return;
         }
-        if unavailable(&text) {
+        if closed_mailbox(&text) {
             self.mailbox_unavailable = true;
             self.last_tone = None;
             self.change(Pickup::Voicemail, now);
             return;
         }
-        if screening(&text) && !self.stage.mailbox() {
-            self.potential_answer = false;
+        if self.stage.mailbox() {
+            if new_turn {
+                self.last_tone = None;
+            }
+            return;
+        }
+        if direct_reply(&text) {
+            self.disarm(now);
+            return;
+        }
+        if screening(&text) {
+            self.possible_answer_at = None;
+            self.screening_result = None;
             self.last_tone = None;
             if self.stage != Pickup::Waiting {
                 self.change(Pickup::Screening, now);
             }
             return;
         }
-        if mailbox(&text) {
-            if !self.stage.mailbox() {
-                self.potential_answer = false;
-                self.last_tone = self.last_tone.filter(|&t| t >= self.turn_start);
-                self.change(Pickup::Voicemail, now);
-            }
+        // iPhone Call Screening first asks for a name and reason. Its
+        // later "additional message" invitation opens a different recording.
+        // Neither a failed pickup nor the name-recording beep authorizes it.
+        if self
+            .screening_result
+            .as_ref()
+            .is_some_and(|s| now.saturating_sub(s.started) > 15_000)
+        {
+            self.screening_result = None;
+        }
+        let declined = person_unavailable(&text);
+        let invited = message_invitation(&text);
+        if declined && (self.stage.automated() || invited) {
+            self.screening_result.get_or_insert(ScreeningResult {
+                started: now,
+                invited: false,
+            });
+        }
+        let screened_mailbox = self.screening_result.as_mut().is_some_and(|result| {
+            result.invited |= invited;
+            result.invited && after_signal(&text)
+        });
+        if screened_mailbox || mailbox(&text) {
+            self.screening_result = None;
+            self.possible_answer_at = None;
+            self.last_tone = self.last_tone.filter(|&t| t >= self.turn_start);
+            self.change(Pickup::Voicemail, now);
             return;
         }
         // "Hi, this is ... please leave a message" often arrives as many
         // deltas. Don't treat the first word of that greeting as a pickup.
-        if !self.stage.mailbox() && direct_reply(&text) {
-            self.disarm(now);
-        } else if matches!(self.stage, Pickup::Screening | Pickup::Waiting) {
-            self.potential_answer = !screener_followup(&text);
+        if matches!(self.stage, Pickup::Screening | Pickup::Waiting) {
+            let followup = screener_followup(&text)
+                || (self.screening_result.is_some() && (declined || invited));
+            self.possible_answer_at = (!followup).then(|| now.saturating_add(answer_delay(&text)));
         }
     }
 
@@ -369,6 +470,32 @@ impl Listener {
             return None;
         }
         Some(timeout.saturating_sub((now.saturating_sub(self.last_activity) / 1000) as u32))
+    }
+
+    fn begin_message(&mut self, now: u64) -> bool {
+        if !matches!(self.stage, Pickup::Voicemail | Pickup::WaitingTone)
+            || self.mailbox_unavailable
+            || self.script.is_none()
+            || self.last_tone.is_none_or(|t| now.saturating_sub(t) > 2500)
+            || self
+                .last_output
+                .is_some_and(|t| now.saturating_sub(t) < 500)
+        {
+            return false;
+        }
+        self.change(Pickup::SendingMessage, now);
+        true
+    }
+
+    // The detector has already heard the tail of the beep. When it ends
+    // in a separate quiet packet, send on that same WebSocket turn, before
+    // spontaneous model speech can take the floor. For mixed packets and
+    // delayed transcripts the watchdog still applies the longer quiet check.
+    pub fn on_tone_end(&mut self, now: u64) -> bool {
+        self.last_tone == Some(now)
+            && self.last_activity < now
+            && self.last_word.is_some_and(|t| now.saturating_sub(t) >= 200)
+            && self.begin_message(now)
     }
 
     fn tick(&mut self, now: u64, timeout: u32) -> Action {
@@ -387,8 +514,7 @@ impl Listener {
         if self.stage == Pickup::Screening && quiet >= 10_000 {
             self.change(Pickup::Waiting, now);
         }
-        if self.potential_answer
-            && pause >= 1600
+        if self.possible_answer_at.is_some_and(|t| now >= t)
             && matches!(self.stage, Pickup::Screening | Pickup::Waiting)
         {
             self.disarm(now);
@@ -410,15 +536,7 @@ impl Listener {
         if self.stage == Pickup::WaitingTone {
             // A prompt can be transcribed just after the beep. Allow for
             // that lag, never for an old tone from screening or a menu.
-            if self
-                .last_tone
-                .is_some_and(|t| now.saturating_sub(t) <= 2500)
-                && quiet >= 200
-                && self
-                    .last_output
-                    .is_none_or(|t| now.saturating_sub(t) >= 500)
-            {
-                self.change(Pickup::SendingMessage, now);
+            if quiet >= 200 && self.begin_message(now) {
                 return Action::RequestMessage;
             }
             if quiet >= 20_000 || age >= 60_000 {

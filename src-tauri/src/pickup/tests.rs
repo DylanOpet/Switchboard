@@ -57,6 +57,219 @@ const SCREENER: &str =
     "Hi, if you record your name and reason for calling, I’ll see if this person is available.";
 const MAILBOX: &str = "I can’t answer right now. Please leave a message after the tone.";
 const MESSAGE: &str = "Hello. Please call tomorrow.";
+const UNAVAILABLE: &str = "I’m sorry, this person is not available.";
+const INVITATION: &str =
+    " If you would like to leave an additional message, please reply after the tone.";
+
+#[test]
+fn iphone_screening_then_mailbox_requires_the_second_prompt_and_its_own_beep() {
+    let mut s = Listener::new(Some(MESSAGE));
+    s.speech("Remote", SCREENER, 1000, true);
+    s.speech(
+        "Assistant",
+        "Hi, this is Avery. I’m calling about scheduling.",
+        6000,
+        true,
+    );
+    s.speech(
+        "Remote",
+        "Thanks, Jordan, please stay on the line.",
+        19_000,
+        true,
+    );
+    s.audio(30_000, 1, true, &tone(700., 0., 260));
+    s.audio(30_100, 1, false, &[0; 4800]);
+    assert_eq!(s.tick(30_500, 90), Action::Wait);
+    assert_eq!(s.stage, Pickup::Waiting);
+    s.speech("Remote", UNAVAILABLE, 44_000, true);
+    s.speech("Remote", INVITATION, 45_000, true);
+    assert_eq!(s.tick(47_000, 90), Action::Wait);
+    assert_eq!(s.stage, Pickup::WaitingTone);
+    assert!(s.take_script(47_100).is_none());
+    s.audio(50_000, 1, true, &tone(660., 0., 260));
+    assert_eq!(s.tick(50_010, 90), Action::Wait);
+    s.audio(50_100, 1, false, &[0; 4800]);
+    assert_eq!(s.tick(50_300, 90), Action::RequestMessage);
+    assert_eq!(s.take_script(50_300).unwrap().as_str(), MESSAGE);
+    s.audio(51_000, 1, true, &tone(660., 0., 260));
+    s.audio(51_100, 1, false, &[0; 4800]);
+    assert_eq!(s.tick(51_300, 90), Action::Wait);
+    assert!(s.take_script(51_300).is_none());
+}
+
+fn waiting_after_screening() -> Listener {
+    let mut s = Listener::new(Some(MESSAGE));
+    s.speech("Remote", SCREENER, 0, true);
+    s.speech("Assistant", "Hi, this is Avery.", 6000, true);
+    s.speech("Remote", "Thanks. Please stay on the line.", 14_000, true);
+    assert_eq!(s.tick(20_000, 90), Action::Wait);
+    assert_eq!(s.stage, Pickup::Waiting);
+    s
+}
+
+#[test]
+fn split_courtesies_do_not_turn_a_screener_into_a_person() {
+    let mut s = Listener::new(Some(MESSAGE));
+    for (ms, role, words) in [
+        (0, "Remote", SCREENER),
+        (6000, "Assistant", "Hi, this is Avery."),
+        (19_000, "Remote", "Thanks, Jordan Reed,"),
+        (21_500, "Remote", "please stay on the line."),
+        (44_000, "Remote", "I'm sorry."),
+        (46_200, "Remote", "They're not available."),
+        (49_200, "Remote", INVITATION),
+    ] {
+        assert_eq!(s.tick(ms, 90), Action::Wait);
+        s.speech(role, words, ms, true);
+    }
+    assert_eq!(s.stage, Pickup::Voicemail);
+    assert_eq!(s.tick(50_000, 90), Action::Wait);
+    assert_eq!(s.stage, Pickup::WaitingTone);
+    s.simulated_beep(50_200);
+    assert_eq!(s.tick(50_400, 90), Action::RequestMessage);
+    let mut human = waiting_after_screening();
+    human.speech("Remote", "Thanks, Avery.", 25_000, true);
+    human.tick(30_000, 90);
+    assert_eq!(human.stage, Pickup::Conversation);
+}
+
+#[test]
+fn late_decline_cues_expire_and_hang_up_preference_never_sends() {
+    let mut s = waiting_after_screening();
+    s.speech("Remote", UNAVAILABLE, 44_000, false);
+    s.speech("Remote", INVITATION, 63_000, false);
+    s.simulated_beep(64_000);
+    assert_eq!(s.tick(64_300, 90), Action::Wait);
+    assert!(!s.stage.mailbox());
+    let mut off = Listener::new(None);
+    off.speech("Remote", SCREENER, 0, true);
+    off.speech("Assistant", "Hi, this is Avery.", 5000, true);
+    off.speech(
+        "Remote",
+        &format!("{UNAVAILABLE}{INVITATION}"),
+        44_000,
+        true,
+    );
+    off.simulated_beep(44_400);
+    assert!(!off.on_tone_end(44_400));
+    assert_eq!(
+        off.tick(45_000, 90),
+        Action::End("Voicemail detected · No message requested")
+    );
+    assert!(off.take_script(45_000).is_none());
+}
+
+#[test]
+fn screening_result_can_arrive_in_separate_transcript_turns() {
+    for (result, request, cue) in [
+        (
+            UNAVAILABLE,
+            "If you'd like to leave an additional message,",
+            "please reply after the tone.",
+        ),
+        (
+            "This person isn't available.",
+            "You can leave another message.",
+            "Speak after the beep.",
+        ),
+        (
+            "This person is unavailable.",
+            "Please record an additional message",
+            "at the tone.",
+        ),
+    ] {
+        let mut s = waiting_after_screening();
+        for (ms, line) in [(40_000, result), (43_000, request)] {
+            s.speech("Remote", line, ms, true);
+            assert_eq!(s.tick(ms + 2000, 90), Action::Wait);
+            assert_eq!(s.stage, Pickup::Waiting);
+        }
+        s.speech("Remote", cue, 46_000, true);
+        assert_eq!(s.tick(46_750, 90), Action::Wait);
+        assert_eq!(s.stage, Pickup::WaitingTone);
+        s.simulated_beep(47_000);
+        assert_eq!(s.tick(47_200, 90), Action::RequestMessage);
+        assert_eq!(s.take_script(47_300).unwrap().as_str(), MESSAGE);
+    }
+}
+
+#[test]
+fn partial_declines_names_menus_and_humans_never_authorize_a_message() {
+    for phrase in [
+        UNAVAILABLE,
+        "Please reply after the tone.",
+        "This person is not available. Record your name after the tone.",
+        "This person is not available. Would you like to leave an additional message?",
+        "This person is not available. Press 1 to leave an additional message after the tone.",
+        "This person is not available. How can I help?",
+    ] {
+        let mut s = waiting_after_screening();
+        s.speech("Remote", phrase, 44_000, true);
+        s.simulated_beep(45_000);
+        assert_eq!(s.tick(46_000, 90), Action::Wait, "{phrase}");
+        assert!(s.take_script(46_050).is_none());
+    }
+    for human in ["Hello?", "Sorry, who is this?", "Please hold."] {
+        let mut s = waiting_after_screening();
+        s.speech("Remote", UNAVAILABLE, 44_000, true);
+        s.speech("Remote", human, 46_000, true);
+        s.tick(48_000, 90);
+        s.speech("Remote", INVITATION, 50_000, true);
+        s.simulated_beep(51_000);
+        assert_eq!(s.tick(51_100, 90), Action::Wait);
+        assert!(!s.stage.automated() && s.script.is_none(), "{human}");
+    }
+}
+
+#[test]
+fn ordinary_mailbox_still_works_and_a_live_pickup_cancels_a_screened_mailbox() {
+    let mut direct = Listener::new(Some(MESSAGE));
+    direct.speech(
+        "Remote",
+        "This person is unavailable. Please leave a message.",
+        200,
+        false,
+    );
+    direct.simulated_beep(1400);
+    assert_eq!(direct.tick(1600, 90), Action::RequestMessage);
+
+    let mut s = waiting_after_screening();
+    s.speech(
+        "Remote",
+        &format!("{UNAVAILABLE}{INVITATION}"),
+        44_000,
+        true,
+    );
+    s.tick(45_000, 90);
+    assert_eq!(s.stage, Pickup::WaitingTone);
+    s.speech("Remote", "Hello?", 46_000, true);
+    s.simulated_beep(47_000);
+    assert!(!s.on_tone_end(47_000));
+    assert_eq!(s.tick(48_000, 90), Action::Wait);
+    assert_eq!(s.stage, Pickup::Conversation);
+    assert!(s.take_script(48_000).is_none());
+}
+
+#[test]
+fn screening_mailbox_cannot_send_without_a_clean_ending_tone() {
+    let mut s = waiting_after_screening();
+    s.speech(
+        "Remote",
+        &format!("{UNAVAILABLE}{INVITATION}"),
+        44_000,
+        true,
+    );
+    assert_eq!(s.tick(45_000, 90), Action::Wait);
+    s.audio(46_000, 1, true, &tone(660., 0., 260));
+    s.audio(46_100, 1, true, &tone(440., 480., 120));
+    s.audio(46_200, 1, false, &[0; 4800]);
+    assert_eq!(s.tick(46_500, 90), Action::Wait);
+    assert_eq!(
+        s.tick(66_500, 90),
+        Action::End("No voicemail tone detected · No message sent")
+    );
+    assert!(s.take_script(66_600).is_none());
+}
 
 fn screened() -> Call {
     let mut c = new_call();

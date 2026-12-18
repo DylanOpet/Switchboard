@@ -24,7 +24,7 @@ Expand **Introduction** in the composer. Enter a short **Opening topic**, such a
 
 ## Preview a voicemail
 
-In version 0.6.0, expand **Voicemail** under **Introduction**. Choose what should happen if a mailbox answers this call.
+Expand **Voicemail** under **Introduction**. Choose what should happen if a mailbox answers this call.
 
 | Choice | What the assistant receives |
 | --- | --- |
@@ -41,6 +41,8 @@ To try it offline, open **Settings → Simulate call**, edit **Voicemail**, and 
 ## When a screener answers
 
 **Ringing** and **Connected** reflect the phone connection. A screener can answer while the receiving phone is still ringing. Switchboard infers screening, waiting, conversation, hold and mailbox activity from the remote transcript and audio. Recognition currently uses English prompts.
+
+With iPhone Call Screening, the assistant gives only its short public introduction and reason when asked for a name. During “please stay on the line,” it listens. If a person picks up, the conversation continues. If the screener says the person is unavailable and invites an additional message after the tone, Switchboard waits for that tone to end before requesting the reviewed voicemail. The first screening tone and an unavailable announcement alone cannot trigger the message.
 
 After a recognized screener, 30 seconds of silence shows a countdown. At 60 seconds it warns you and at 90 seconds it requests a hang-up. Change this under **Settings → Limits → Silence after call screening**, or turn it off. **Keep waiting** disables this timer for the current call. If someone picks up and the display still shows screening or a voicemail greeting, select **Person answered** to stop automatic voicemail handling before dispatch.
 

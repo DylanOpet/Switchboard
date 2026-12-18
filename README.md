@@ -16,7 +16,7 @@ Open Switchboard and choose **Try a free simulation**. Watch the Assistant and R
 
 For more examples, choose **Settings → Simulate call** and open **Review simulation → Rehearsal**. Try an appointment, billing credit, support case or general inquiry. Select a timestamp in the summary to jump to the message behind it. Use the **Simulation** menu to compare the other examples.
 
-The 0.6.0 source build also includes [voicemail previews and call screening](docs/call-controls.md#preview-a-voicemail). Rehearse a mailbox, a delayed pickup or silence after screening. Send **Quiet context** during a conversation, or choose **Interrupt & instruct** for an immediate correction.
+The 0.6.2 source build includes [voicemail previews and call screening](docs/call-controls.md#preview-a-voicemail). Rehearse iPhone screening followed by voicemail, a delayed pickup or silence after screening. Send **Quiet context** during a conversation, or choose **Interrupt & instruct** for an immediate correction.
 
 To practice a handoff, start a new simulation and select a scenario in **Review simulation**. You can rehearse an answered transfer, a missed transfer, or a request to call from your own number.
 
