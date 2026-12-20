@@ -63,8 +63,8 @@ const slides: Slide[] = [
 ];
 const clip = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => 1 - (1 - clip(x)) ** 4;
-const blue = "#7abcff",
-  mint = "#72e2c0",
+const accent = "var(--accent)",
+  mint = "var(--mint)",
   muted = "#bdc0ca";
 function OpenAIFrame({ index, t }: { index: number; t: number }) {
   const [path, Icon, title, action, Action] = slides[index];
@@ -106,7 +106,7 @@ function OpenAIFrame({ index, t }: { index: number; t: number }) {
       </text>
       <path d="M56 82H424" stroke="#3b3c43" />
       <g transform={"translate(0 " + 9 * (1 - ease(t * 5)) + ")"}>
-        <Icon x={76} y={111} size={23} color={blue} strokeWidth={1.8} />
+        <Icon x={76} y={111} size={23} color={accent} strokeWidth={1.8} />
         <text x={110} y="129" fontSize="17" fontWeight="550">
           {title}
         </text>
@@ -121,16 +121,17 @@ function OpenAIFrame({ index, t }: { index: number; t: number }) {
             width={width}
             height={40}
             rx={10}
-            fill={checked && !next ? "#185341" : "#095fbf"}
+            fill={checked && !next ? "#185341" : "var(--film-action)"}
           />
           <ButtonIcon
             x={-width / 2 + 13}
             y={-8}
             size={16}
-            color="white"
+            color={checked && !next ? "white" : "var(--primary-foreground)"}
             strokeWidth={2.25}
           />
           <text
+            fill={checked && !next ? "white" : "var(--primary-foreground)"}
             x={12}
             y={5.5}
             textAnchor="middle"
@@ -146,7 +147,7 @@ function OpenAIFrame({ index, t }: { index: number; t: number }) {
         cy="133"
         r={5 + 29 * clicked}
         fill="none"
-        stroke={blue}
+        stroke={accent}
         strokeWidth={2}
         opacity={Math.sin(clicked * Math.PI)}
       />
@@ -246,7 +247,7 @@ function Race({
             time(minutes * 60000),
             time(config.seconds * 1000),
             (minutes * 60) / config.seconds,
-            blue,
+            accent,
           ],
           [
             Wallet,
@@ -345,8 +346,21 @@ function TestCall({ index, t }: { index: number; t: number }) {
   const visible = ease(t * 3);
   return (
     <g>
-      <rect x={181} y={22} width={226} height={43} rx={16} fill="#096ad6" />
-      <text x={294} y={49} textAnchor="middle" fontSize={17}>
+      <rect
+        x={181}
+        y={22}
+        width={226}
+        height={43}
+        rx={16}
+        fill="var(--action)"
+      />
+      <text
+        fill="var(--primary-foreground)"
+        x={294}
+        y={49}
+        textAnchor="middle"
+        fontSize={17}
+      >
         Can you hear me?
       </text>
       <g
@@ -371,9 +385,15 @@ function TestCall({ index, t }: { index: number; t: number }) {
             width={161}
             height={43}
             rx={16}
-            fill="#096ad6"
+            fill="var(--action)"
           />
-          <text x={326} y={153} textAnchor="middle" fontSize={17}>
+          <text
+            fill="var(--primary-foreground)"
+            x={326}
+            y={153}
+            textAnchor="middle"
+            fontSize={17}
+          >
             Blue. Thanks!
           </text>
         </g>
@@ -414,7 +434,7 @@ export function FilmFrame({
         </pattern>
         <radialGradient id={"glow" + id}>
           <stop
-            stopColor={isTelnyxStep(name) ? mint : blue}
+            stopColor={isTelnyxStep(name) ? mint : accent}
             stopOpacity=".14"
           />
           <stop offset="1" stopColor="#191a1e" stopOpacity="0" />

@@ -346,8 +346,8 @@ export function Guide({
               >
                 <h1>Calls with {profile.identity.assistant}</h1>
                 <p>
-                  Tell your AI assistant what you need, review the details, then
-                  follow the call live.
+                  Give your AI assistant a goal and approve the call. Follow the
+                  transcript live and guide your assistant as you go.
                 </p>
                 <div className="hero-actions">
                   <ExpandingArrowButton

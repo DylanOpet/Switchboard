@@ -4,16 +4,16 @@
 
 ## Verify a download
 
-For Windows x64, use the installer and `SHA256SUMS.txt` attached to the **same version** on [GitHub Releases](https://github.com/DylanOpet/Switchboard/releases). Avoid third-party mirrors. In File Explorer, open a PowerShell window in the download folder. For version 0.5.0, run the following commands.
+For Windows x64, use the installer and `SHA256SUMS.txt` attached to the **same version** on [GitHub Releases](https://github.com/DylanOpet/Switchboard/releases). Avoid third-party mirrors. In File Explorer, open a PowerShell window in the download folder. For version 0.6.6, run the following commands.
 
 ```powershell
-$installer = '.\Switchboard-Desktop_0.5.0_x64-setup.exe'
+$installer = '.\Switchboard-Desktop_0.6.6_x64-setup.exe'
 Get-FileHash -LiteralPath $installer -Algorithm SHA256
 Get-Content -LiteralPath .\SHA256SUMS.txt
 Get-AuthenticodeSignature -LiteralPath $installer | Select-Object Status, StatusMessage
 ```
 
-Compare the entire [SHA-256 hash](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash) against the line for that installer. A match confirms consistency with the published checksum. [Authenticode](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature) checks the publisher signature separately. The v0.5.0 Windows build is unsigned. An unsigned executable can trigger a Windows warning. If you need a verified publisher or the checksum differs, stop before running it.
+Compare the entire [SHA-256 hash](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash) against the line for that installer. A match confirms consistency with the published checksum. [Authenticode](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature) checks the publisher signature separately. The v0.6.6 Windows build is unsigned. An unsigned executable can trigger a Windows warning. If you need a verified publisher or the checksum differs, stop before running it.
 
 ## Build from source
 
@@ -38,7 +38,7 @@ The desktop command starts Vite and the Tauri app together. The first Rust build
 
 For a frontend-only preview, use `npm run dev` instead and open the local URL it prints. Browser data is temporary. Use fictional names and numbers. Credential import and real dialing require the native app. Never set a secret in a Vite environment variable.
 
-Append `?setup=assistant` to open the voice picker directly in the browser preview. Use `?setup=welcome` for the first-launch simulation. The five Telnyx pages use `?setup=telnyx`, `?setup=sip`, `?setup=security`, `?setup=outbound` and `?setup=callerId`. Other setup links use `owner`, `greeting`, `openai`, `limits`, `privacy` or `review` in place of `assistant`. The walkthroughs run locally and use sample data. The Limits animation reflects edits to the call budget, duration and carrier rate. Play uses the public samples from the [OpenAI Live voice picker](https://platform.openai.com/audio/live/edit). Each sample uses a preset line. The blue message previews your own introduction on device.
+Append `?setup=assistant` to open the voice picker directly in the browser preview. Use `?setup=welcome` for the first-launch simulation. The five Telnyx pages use `?setup=telnyx`, `?setup=sip`, `?setup=security`, `?setup=outbound` and `?setup=callerId`. Other setup links use `owner`, `greeting`, `openai`, `limits`, `privacy` or `review` in place of `assistant`. The walkthroughs run locally and use sample data. The Limits animation reflects edits to the call budget, duration and carrier rate. Play uses the public samples from the [OpenAI Live voice picker](https://platform.openai.com/audio/live/edit). Each sample uses a preset line. The greeting bubble previews your own introduction on device.
 
 ## Preview the new summary
 

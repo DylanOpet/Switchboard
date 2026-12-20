@@ -10,6 +10,7 @@ function draw(
   t: number,
   solo: boolean,
   level: number,
+  palette: string[][],
 ) {
   const smooth = (a: number) =>
     1 - Math.pow(1 - Math.min(1, Math.max(0, a)), 4);
@@ -28,29 +29,26 @@ function draw(
   for (const voice of solo ? [0] : [1, 0]) {
     const sign = voice === 0 ? 1 : -1;
     const ink = ctx.createLinearGradient(0, 0, w, 0);
-    const colors =
-      voice === 0
-        ? ["#3894ff", "#65b1ff", "#b0dbff"]
-        : ["#9ce7d4", "#5ed7b1", "#39c994"];
+    const colors = palette[voice];
     if (solo) {
-      ink.addColorStop(0, "#5baaff00");
+      ink.addColorStop(0, colors[3]);
       ink.addColorStop(0.28, colors[0]);
       ink.addColorStop(0.6, colors[2]);
-      ink.addColorStop(1, "#5baaff00");
+      ink.addColorStop(1, colors[3]);
     } else if (voice === 0) {
-      ink.addColorStop(0, "#5baaff00");
+      ink.addColorStop(0, colors[3]);
       ink.addColorStop(0.18, colors[0]);
       ink.addColorStop(0.39, colors[1]);
       ink.addColorStop(0.5, colors[2]);
-      ink.addColorStop(0.66, "#5baaff00");
-      ink.addColorStop(1, "#5baaff00");
+      ink.addColorStop(0.66, colors[3]);
+      ink.addColorStop(1, colors[3]);
     } else {
-      ink.addColorStop(0, "#55d3ae00");
-      ink.addColorStop(0.35, "#55d3ae00");
+      ink.addColorStop(0, colors[3]);
+      ink.addColorStop(0.35, colors[3]);
       ink.addColorStop(0.53, colors[0]);
       ink.addColorStop(0.69, colors[1]);
       ink.addColorStop(0.82, colors[2]);
-      ink.addColorStop(1, "#55d3ae00");
+      ink.addColorStop(1, colors[3]);
     }
     ctx.strokeStyle = ink;
     const center = solo ? 0.5 : voice === 0 ? 0.349 : 0.66;
@@ -114,6 +112,16 @@ export function VoicePrint({
     if (!el) return;
     const ctx = el.getContext("2d");
     if (!ctx) return;
+    const style = getComputedStyle(el);
+    const readColors = () =>
+      ["--wave-assistant", "--wave-remote"].map((name) =>
+        style.getPropertyValue(name).trim().split(/\s+/),
+      );
+    let palette = readColors();
+    function recolor() {
+      palette = readColors();
+      render();
+    }
     if (paused) elapsed.current = Math.max(elapsed.current, 1.12);
     let frame = 0;
     let prev = performance.now();
@@ -136,6 +144,7 @@ export function VoicePrint({
         reduce ? 5 : elapsed.current,
         solo,
         level,
+        palette,
       );
     }
     function size() {
@@ -164,8 +173,10 @@ export function VoicePrint({
     }
     size();
     sync();
+    window.addEventListener("switchboard-palette", recolor);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      window.removeEventListener("switchboard-palette", recolor);
       resize.disconnect();
       document.removeEventListener("visibilitychange", sync);
       cancelAnimationFrame(frame);

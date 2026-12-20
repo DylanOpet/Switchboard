@@ -1,8 +1,8 @@
-# Switchboard 0.5.0 interface review
+# Switchboard 0.6.6 interface review
 
 ## Desktop polish
 
-The latest pass keeps the console layout and gives priority to the next action, the two audio tracks and the source of each summary item. Graphite surfaces and blue actions replace the previous orange palette. The system font is preferred on Apple platforms and Inter Variable is bundled for Windows. Both voices use a shared time scale.
+The latest pass keeps the console layout and gives priority to the next action, the two audio tracks and the source of each summary item. Orange marks primary actions and the assistant. Mint identifies the remote speaker. The system font is preferred on Apple platforms and Inter Variable is bundled for Windows. Both voices use a shared time scale.
 
 - The composer fits at the minimum Windows size of 920 × 650. Disabled End call and Send controls stay neutral until they are available.
 - The four summary examples fit both panes at 1,250 × 850. The selected time and quote move together, including when two highlights come from one message. At compact sizes, following a timestamp moves keyboard focus into the transcript.

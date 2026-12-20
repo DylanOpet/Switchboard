@@ -3,6 +3,7 @@ import { MotionConfig } from "motion/react";
 import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
+import "./palette";
 import "./guide.css";
 import "./summary.css";
 import "./recording.css";

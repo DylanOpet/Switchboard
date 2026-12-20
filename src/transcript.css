@@ -19,7 +19,7 @@
   color: var(--action);
 }
 .instruction-receipt svg path {
-  stroke: white;
+  stroke: var(--primary-foreground);
 }
 .live-thread .lines,
 .summary-scroller .thread-list,

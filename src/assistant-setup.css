@@ -50,11 +50,11 @@
   font-size: clamp(16px, 1.3vw, 18px);
   line-height: 1.45;
   border-radius: 18px 18px 18px 6px;
-  color: white;
+  color: var(--primary-foreground);
 }
 @media (prefers-reduced-motion: no-preference) {
   .greeting-word {
-    animation: reveal-greeting 180ms ease-out both;
+    animation: reveal-greeting 1ms step-end both;
   }
   @keyframes reveal-greeting {
     from {
@@ -183,7 +183,7 @@
 }
 .voice-row[data-selected] .sample-button,
 .sample-button[data-playing] {
-  color: white;
+  color: var(--primary-foreground);
   background: var(--action);
 }
 .voice-row[data-selected] .sample-button:hover:enabled,

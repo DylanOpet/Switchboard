@@ -25,7 +25,7 @@ For both fields, use the country code. For a US number, enter `+1` followed by t
 
 1. **Voice** · Keep Avery or choose a name. Press Play beside any voice to hear a prerecorded OpenAI sample. Select the row to use that voice. Listening needs internet access and works before you add a key. You can listen again in the call composer or **Settings → Assistant**.
 2. **Your name** · Enter the public name you want people to hear, or leave it blank. You can add a pronunciation hint such as “Reed rhymes with seed.”
-3. **Introduction** · Check the blue message for the words your assistant will use. Choose **AI assistant** for your first test. The [greeting guide](call-controls.md#choose-an-introduction) explains the optional neutral wording and how to keep the reason for calling safe for voicemail.
+3. **Introduction** · Check the greeting bubble for the words your assistant will use. Choose **AI assistant** for your first test. The [greeting guide](call-controls.md#choose-an-introduction) explains the optional neutral wording and how to keep the reason for calling safe for voicemail.
 
 ![Assistant setup with a greeting, voice samples and a play button beside each voice](images/assistant.png)
 
@@ -40,6 +40,12 @@ The short animations in setup use example data. Pause or select a segment to rev
 5. Select **Check OpenAI access**. A successful result means the key can see the model. Project funding, live permissions and phone routing still need separate checks.
 
 ![The OpenAI step separates credential storage from the model check](images/openai.png)
+
+### Which voice model should I use?
+
+Switchboard uses **GPT-Live 1.1** for [outbound SIP calls](https://developers.openai.com/api/docs/guides/voice-sip). Choose the voice you like in Assistant. There is no model setting to configure.
+
+OpenAI also lists GPT-Live 1.2 in its [Live session reference](https://developers.openai.com/api/reference/resources/live/methods/create). [Realtime 2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1) is a different model family. This release has no tested calling path for either alternative.
 
 ## 3. Connect Telnyx
 
@@ -102,7 +108,7 @@ Choose **Quick test** for your first call. You can change the preset or enter cu
 | Everyday | 5 minutes | $1.00 |
 | Long call | 30 minutes | $1.50 |
 
-Version 0.6.0 also has a [screening timeout](call-controls.md#when-a-screener-answers). The default is 90 seconds of silence after the app recognizes a call screener. This setting leaves the ordinary call limit in place for conversations and holds.
+Switchboard includes a [screening timeout](call-controls.md#when-a-screener-answers). The default is 90 seconds of silence after the app recognizes a call screener. This setting leaves the ordinary call limit in place for conversations and holds.
 
 OpenAI lists an [active session rate of $0.05 per minute](https://developers.openai.com/api/docs/models/gpt-live-1.1). At that rate, 30 active minutes cost an estimated $1.50 for voice. Setting a 30-minute maximum does not prepay 30 minutes. Telnyx bills separately. If **Carrier $/min** is zero, the estimate excludes those charges. Enter your rate for a closer estimate and raise the budget if needed. The app’s limit cannot guarantee the final invoice.
 

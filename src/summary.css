@@ -624,6 +624,9 @@ dialog.call-summary {
   left: auto;
   transform: scaleX(-1);
 }
+.from-Assistant .bubble {
+  color: var(--primary-foreground);
+}
 .from-Operator .bubble {
   border-radius: 12px;
 }
@@ -703,12 +706,13 @@ dialog.call-summary {
 }
 .summary-approval [data-action="approve"] {
   background: var(--action);
-  color: white;
+  color: var(--primary-foreground);
 }
 .summary-approval [data-action="approve"]:hover {
   background: var(--action-hover);
 }
 .summary-approval .delete [data-action="approve"] {
+  color: white;
   background: #c6343d;
 }
 .summary-approval .delete [data-action="approve"]:hover {

@@ -17,11 +17,16 @@
   --text: #f5f5f7;
   --secondary: #cdced4;
   --muted: #a2a3ac;
-  --accent: #79baff;
-  --action: #096ad6;
-  --action-hover: #0872e1;
-  --tint: #74b7ff20;
-  --mint: #70dfbc;
+  --accent: #ff8428;
+  --action: var(--accent);
+  --action-hover: #ff9b4e;
+  --primary-foreground: #1a1008;
+  --action-tile: #1a1008;
+  --film-action: var(--action);
+  --tint: #ff842820;
+  --mint: #7ce8ae;
+  --wave-assistant: #ff7215 #ff8428 #ffd0a3 #ff842800;
+  --wave-remote: #b3f6cc #7ce8ae #42ca88 #7ce8ae00;
   --caution: #ffd085;
   --danger: #ff858b;
   --sans:
@@ -34,7 +39,6 @@
   --card: var(--raised);
   --popover: var(--soft);
   --primary: var(--action);
-  --primary-foreground: white;
   --muted-foreground: var(--muted);
   --border: var(--line);
   --border-strong: var(--edge);
@@ -50,6 +54,21 @@
   background: var(--bg);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+}
+:root[data-palette="blue"] {
+  --accent: #79baff;
+  --action: #096ad6;
+  --action-tile: #e9f4ff;
+  --film-action: #095fbf;
+  --wave-assistant: #3894ff #65b1ff #b0dbff #5baaff00;
+  --wave-remote: #9ce7d4 #5ed7b1 #39c994 #55d3ae00;
+  --action-hover: #0872e1;
+  --tint: #74b7ff20;
+  --mint: #70dfbc;
+  --primary-foreground: white;
+}
+:root[data-palette="blue"] .wordmark img {
+  content: url("/switchboard-blue.svg");
 }
 * {
   box-sizing: border-box;
@@ -129,7 +148,7 @@ button.icon {
 button.primary:enabled {
   background: var(--action);
   border-color: transparent;
-  color: white;
+  color: var(--primary-foreground);
   font-weight: 550;
 }
 button.primary:hover:enabled {
@@ -1125,7 +1144,7 @@ button.stop-recording {
   background: var(--tint);
 }
 .pickup-status .send-voicemail:enabled {
-  color: white;
+  color: var(--primary-foreground);
   background: var(--action);
 }
 .pickup-status .send-voicemail:enabled:hover {
@@ -1201,7 +1220,7 @@ button.stop-recording {
 }
 .instruction button:enabled {
   background: var(--action);
-  color: white;
+  color: var(--primary-foreground);
 }
 .instruction button:enabled:hover {
   background: var(--action-hover);
@@ -1355,6 +1374,7 @@ dialog::backdrop {
 .check [role="checkbox"][aria-checked="true"] {
   background: var(--action);
   border-color: var(--action);
+  color: var(--primary-foreground);
 }
 .check > span > span {
   color: inherit;

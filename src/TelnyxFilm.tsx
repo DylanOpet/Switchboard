@@ -13,7 +13,7 @@ import type { TelnyxStep } from "./setup";
 
 // All portal content is illustrative. This component never receives account data.
 const number = "+1 415 555 0101";
-const mint = "#77e4c4";
+const mint = "var(--mint)";
 const faint = "#bdc1ca";
 const line = "#44474f";
 const ink = "#16171c";

@@ -50,6 +50,14 @@ export async function testRecording(browser, origin, bridge) {
     await page.addInitScript({ content: bridge });
     await page.goto(origin);
     await page.addScriptTag({ content: axe.source });
+    const accent = () => page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase()
+    );
+    assert.equal(await accent(), "#ff8428");
+    await page.keyboard.press("Alt+0");
+    assert.equal(await accent(), "#79baff");
+    await page.keyboard.press("Alt+o");
+    assert.equal(await accent(), "#ff8428");
     await button("Open console").click();
     await page.evaluate(() => {
       const ipc = window.__TAURI_INTERNALS__;

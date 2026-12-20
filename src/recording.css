@@ -47,7 +47,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--action);
-  color: white;
+  color: var(--primary-foreground);
 }
 .recording-player .play-recording:hover:enabled {
   background: var(--action-hover);

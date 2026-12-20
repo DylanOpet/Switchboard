@@ -70,7 +70,7 @@ for (const page of [pages.get("README.md"), film]) {
   );
 }
 // Test builds may be ahead of the last published, checksummed Windows release.
-const version = "0.5.0";
+const version = "0.6.6";
 const build = JSON.parse(read("package.json")).version;
 assert.equal(build, JSON.parse(read("src-tauri/tauri.conf.json")).version);
 if (process.env.GITHUB_REF_TYPE === "tag")

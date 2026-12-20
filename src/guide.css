@@ -228,10 +228,10 @@ button.link-button {
   padding: 0 20px 0 0;
   cursor: pointer;
   background: var(--action);
-  color: white;
+  color: var(--primary-foreground);
 }
 .simulate-start .simulate-tile {
-  background: #e9f4ff;
+  background: var(--action-tile);
   color: var(--action);
 }
 .simulate-start .simulate-tile > span:last-child {
@@ -298,7 +298,7 @@ button.link-button {
 }
 .step-nav button[aria-current] span {
   background: var(--action);
-  color: white;
+  color: var(--primary-foreground);
   outline-color: var(--action);
 }
 .step-nav button i {

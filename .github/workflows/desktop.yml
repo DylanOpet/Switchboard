@@ -146,12 +146,16 @@ jobs:
 
           Download **$installer** and **SHA256SUMS.txt** below. The installer is unsigned. [Compare the SHA-256 checksum]($guide/development.md#verify-a-download) before running it.
 
-          ### New in 0.5.0
+          ### New in $version
 
-          - Preview assistant voices and follow five animated Telnyx walkthroughs. Save and resume setup on the same screen.
-          - Add names to allowed numbers and review them in **Settings → Allowed numbers**.
-          - Search transcripts and jump from a call highlight or next step to its source. Try four summary examples in the simulator.
-          - Turn on optional AI recaps under **Settings → Privacy**. This sends spoken dialogue to OpenAI for a separate paid summary. It starts off.
+          - **Replay recorded calls.** Jump to a transcript timestamp, listen to both speakers or isolate one. Playback works with existing local recordings. Recording is opt-in and saving a transcript alone does not create audio.
+          - **Find allowed numbers faster.** Search by name or digits and add a new contact from the composer.
+          - **Guide the next reply.** Use Quiet context to send a note without interrupting. Choose Interrupt & instruct for an immediate correction.
+          - **Preview voicemail separately.** Put a blank line between your call instructions and the message. Review the wording before dialing.
+          - **Follow screening and voicemail.** Switchboard recognizes more iPhone screening prompts and business mailbox tones. You can cue a prepared message manually. The summary distinguishes speech from confirmed delivery.
+          - **Orange is back.** The desktop icon, controls, waveforms and transcript now share the orange and mint palette.
+
+          [Full changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)
 
           ### Your first minute
 
