@@ -1,4 +1,4 @@
-# Switchboard 0.6.6 interface review
+# Switchboard 0.6.7 interface review
 
 ## Desktop polish
 

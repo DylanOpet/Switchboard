@@ -294,7 +294,8 @@ try {
         },
       ],
     };
-    let count = 0;
+    // Hold the mock in its pending state until the UI has actually shown it.
+    window.recapReady = false;
     window.unexpected = [];
     window.transcriptReads = [];
     window.__TAURI_INTERNALS__ = {
@@ -369,7 +370,7 @@ try {
                 state: "unavailable",
                 message: "AI recap unavailable. Showing local highlights.",
               };
-            return count++ === 0
+            return !window.recapReady
               ? { state: "pending" }
               : { state: "ready", data, cost: 0.0003 };
           default:
@@ -467,6 +468,9 @@ try {
   await history("0142");
   await dialog.getByText("Transcript saved locally").waitFor();
   await dialog.getByText("Preparing AI recap…").waitFor();
+  await page.evaluate(() => {
+    window.recapReady = true;
+  });
   await dialog.getByText("AI recap", { exact: true }).waitFor();
   assert.equal(await dialog.locator(".located mark").innerText(), "AT-5821");
   assert.equal(await dialog.getByLabel("Switch simulation example").count(), 0);

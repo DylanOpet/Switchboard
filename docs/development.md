@@ -4,16 +4,16 @@
 
 ## Verify a download
 
-For Windows x64, use the installer and `SHA256SUMS.txt` attached to the **same version** on [GitHub Releases](https://github.com/DylanOpet/Switchboard/releases). Avoid third-party mirrors. In File Explorer, open a PowerShell window in the download folder. For version 0.6.6, run the following commands.
+For Windows x64, use the installer and `SHA256SUMS.txt` attached to the **same version** on [GitHub Releases](https://github.com/DylanOpet/Switchboard/releases). Avoid third-party mirrors. In File Explorer, open a PowerShell window in the download folder. For version 0.6.7, run the following commands.
 
 ```powershell
-$installer = '.\Switchboard-Desktop_0.6.6_x64-setup.exe'
+$installer = '.\Switchboard-Desktop_0.6.7_x64-setup.exe'
 Get-FileHash -LiteralPath $installer -Algorithm SHA256
 Get-Content -LiteralPath .\SHA256SUMS.txt
 Get-AuthenticodeSignature -LiteralPath $installer | Select-Object Status, StatusMessage
 ```
 
-Compare the entire [SHA-256 hash](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash) against the line for that installer. A match confirms consistency with the published checksum. [Authenticode](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature) checks the publisher signature separately. The v0.6.6 Windows build is unsigned. An unsigned executable can trigger a Windows warning. If you need a verified publisher or the checksum differs, stop before running it.
+Compare the entire [SHA-256 hash](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash) against the line for that installer. A match confirms consistency with the published checksum. [Authenticode](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature) checks the publisher signature separately. The v0.6.7 Windows build is unsigned. An unsigned executable can trigger a Windows warning. If you need a verified publisher or the checksum differs, stop before running it.
 
 ## Build from source
 

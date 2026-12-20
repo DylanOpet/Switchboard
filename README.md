@@ -2,15 +2,15 @@
 
 Supervise AI phone calls from your desktop. Describe the goal, approve the call, then follow both speakers in a live transcript. Send new instructions, use the keypad, request a handoff or end the call.
 
-**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.6.6/Switchboard-Desktop_0.6.6_x64-setup.exe)** · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
+**[Download for Windows x64](https://github.com/DylanOpet/Switchboard/releases/download/v0.6.7/Switchboard-Desktop_0.6.7_x64-setup.exe)** · [First call with screenshots](docs/getting-started.md) · [Build on macOS](docs/development.md#build-from-source)
 
-The Windows installer is unsigned. [Verify the download](docs/development.md#verify-a-download) against the [v0.6.6 checksum](https://github.com/DylanOpet/Switchboard/releases/download/v0.6.6/SHA256SUMS.txt) before running it.
+The Windows installer is unsigned. [Verify the download](docs/development.md#verify-a-download) against the [v0.6.7 checksum](https://github.com/DylanOpet/Switchboard/releases/download/v0.6.7/SHA256SUMS.txt) before running it.
 
 https://github.com/user-attachments/assets/ec8214ac-1c24-41fa-95b2-cbc72c18ccd9
 
 *Friday?* · 30-second simulated call · Unmute for dialogue · [Video and transcript](docs/friday.md)
 
-## New in 0.6.6
+## New in 0.6.7
 
 - **Replay the moment you missed.** Open a [local recording](docs/call-controls.md#after-the-call) in History, select a transcript timestamp and listen to either speaker or both.
 - **Prepare a separate voicemail.** Write your goal, leave a blank line, then write the message. [Preview it](docs/call-controls.md#preview-a-voicemail) before dialing.

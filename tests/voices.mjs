@@ -131,7 +131,8 @@ try {
       window.players.every((el) => el.paused && !el.hasAttribute("src")),
     );
   await page.goto(origin + "/?setup=assistant");
-  await button("Play Marin sample").waitFor();
+  // Allow Vite to optimize dependencies on a cold runner.
+  await button("Play Marin sample").waitFor({ timeout: 30000 });
   assert.deepEqual(urls, []);
   const voices = page
     .getByRole("radiogroup", { name: "Voice" })

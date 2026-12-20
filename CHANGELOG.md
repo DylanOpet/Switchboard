@@ -1,6 +1,6 @@
 # Switchboard Desktop releases
 
-## 0.6.6
+## 0.6.7
 
 Changes since the last public installer, [0.5.0](https://github.com/DylanOpet/Switchboard/releases/tag/v0.5.0).
 
